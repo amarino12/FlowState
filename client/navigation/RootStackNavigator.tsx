@@ -1,18 +1,18 @@
 import React from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { HeaderButton } from "@react-navigation/elements";
-import { Feather } from "@expo/vector-icons";
 
 import MainTabNavigator from "@/navigation/MainTabNavigator";
 import PlaylistDetailScreen from "@/screens/PlaylistDetailScreen";
 import ShuffleResultScreen from "@/screens/ShuffleResultScreen";
 import SettingsScreen from "@/screens/SettingsScreen";
 import CreatePlaylistScreen from "@/screens/CreatePlaylistScreen";
+import LoginScreen from "@/screens/LoginScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
-import { useTheme } from "@/hooks/useTheme";
+import { useAuth } from "@/contexts/AuthContext";
 import { Colors } from "@/constants/theme";
 
 export type RootStackParamList = {
+  Login: undefined;
   Main: { screen?: string } | undefined;
   PlaylistDetail: { playlistId: string };
   ShuffleResult: { playlistId: string; playlistName: string };
@@ -24,7 +24,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function RootStackNavigator() {
   const screenOptions = useScreenOptions({ transparent: false });
-  const { theme } = useTheme();
+  const { isAuthenticated } = useAuth();
 
   return (
     <Stack.Navigator
@@ -39,46 +39,56 @@ export default function RootStackNavigator() {
         },
       }}
     >
-      <Stack.Screen
-        name="Main"
-        component={MainTabNavigator}
-        options={{ headerShown: false }}
-      />
-      <Stack.Screen
-        name="PlaylistDetail"
-        component={PlaylistDetailScreen}
-        options={{
-          headerTitle: "Playlist",
-          headerTransparent: false,
-        }}
-      />
-      <Stack.Screen
-        name="ShuffleResult"
-        component={ShuffleResultScreen}
-        options={{
-          headerTitle: "Shuffle Complete",
-          headerTransparent: false,
-          presentation: "modal",
-        }}
-      />
-      <Stack.Screen
-        name="Settings"
-        component={SettingsScreen}
-        options={{
-          headerTitle: "Settings",
-          headerTransparent: true,
-          presentation: "modal",
-        }}
-      />
-      <Stack.Screen
-        name="CreatePlaylist"
-        component={CreatePlaylistScreen}
-        options={{
-          headerTitle: "New Playlist",
-          headerTransparent: true,
-          presentation: "modal",
-        }}
-      />
+      {!isAuthenticated ? (
+        <Stack.Screen
+          name="Login"
+          component={LoginScreen}
+          options={{ headerShown: false }}
+        />
+      ) : (
+        <>
+          <Stack.Screen
+            name="Main"
+            component={MainTabNavigator}
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="PlaylistDetail"
+            component={PlaylistDetailScreen}
+            options={{
+              headerTitle: "Playlist",
+              headerTransparent: false,
+            }}
+          />
+          <Stack.Screen
+            name="ShuffleResult"
+            component={ShuffleResultScreen}
+            options={{
+              headerTitle: "Shuffle Complete",
+              headerTransparent: false,
+              presentation: "modal",
+            }}
+          />
+          <Stack.Screen
+            name="Settings"
+            component={SettingsScreen}
+            options={{
+              headerTitle: "Settings",
+              headerTransparent: true,
+              presentation: "modal",
+            }}
+          />
+          <Stack.Screen
+            name="CreatePlaylist"
+            component={CreatePlaylistScreen}
+            options={{
+              headerTitle: "New Playlist",
+              headerTransparent: true,
+              presentation: "modal",
+            }}
+          />
+        </>
+      )}
     </Stack.Navigator>
   );
 }

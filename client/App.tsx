@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { StyleSheet } from "react-native";
+import { StyleSheet, View, ActivityIndicator } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -18,9 +18,25 @@ import { queryClient } from "@/lib/query-client";
 
 import RootStackNavigator from "@/navigation/RootStackNavigator";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { PlayerProvider } from "@/contexts/PlayerContext";
 import { Colors } from "@/constants/theme";
 
 SplashScreen.preventAutoHideAsync();
+
+function AppContent() {
+  const { isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color={Colors.dark.primary} />
+      </View>
+    );
+  }
+
+  return <RootStackNavigator />;
+}
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({
@@ -45,40 +61,44 @@ export default function App() {
         <SafeAreaProvider>
           <GestureHandlerRootView style={styles.root}>
             <KeyboardProvider>
-              <NavigationContainer
-                theme={{
-                  dark: true,
-                  colors: {
-                    primary: Colors.dark.primary,
-                    background: Colors.dark.backgroundRoot,
-                    card: Colors.dark.backgroundDefault,
-                    text: Colors.dark.text,
-                    border: Colors.dark.border,
-                    notification: Colors.dark.primary,
-                  },
-                  fonts: {
-                    regular: {
-                      fontFamily: "Inter_400Regular",
-                      fontWeight: "400",
-                    },
-                    medium: {
-                      fontFamily: "Inter_600SemiBold",
-                      fontWeight: "600",
-                    },
-                    bold: {
-                      fontFamily: "Inter_700Bold",
-                      fontWeight: "700",
-                    },
-                    heavy: {
-                      fontFamily: "Inter_700Bold",
-                      fontWeight: "700",
-                    },
-                  },
-                }}
-              >
-                <RootStackNavigator />
-              </NavigationContainer>
-              <StatusBar style="light" />
+              <AuthProvider>
+                <PlayerProvider>
+                  <NavigationContainer
+                    theme={{
+                      dark: true,
+                      colors: {
+                        primary: Colors.dark.primary,
+                        background: Colors.dark.backgroundRoot,
+                        card: Colors.dark.backgroundDefault,
+                        text: Colors.dark.text,
+                        border: Colors.dark.border,
+                        notification: Colors.dark.primary,
+                      },
+                      fonts: {
+                        regular: {
+                          fontFamily: "Inter_400Regular",
+                          fontWeight: "400",
+                        },
+                        medium: {
+                          fontFamily: "Inter_600SemiBold",
+                          fontWeight: "600",
+                        },
+                        bold: {
+                          fontFamily: "Inter_700Bold",
+                          fontWeight: "700",
+                        },
+                        heavy: {
+                          fontFamily: "Inter_700Bold",
+                          fontWeight: "700",
+                        },
+                      },
+                    }}
+                  >
+                    <AppContent />
+                  </NavigationContainer>
+                  <StatusBar style="light" />
+                </PlayerProvider>
+              </AuthProvider>
             </KeyboardProvider>
           </GestureHandlerRootView>
         </SafeAreaProvider>
@@ -90,6 +110,12 @@ export default function App() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+    backgroundColor: Colors.dark.backgroundRoot,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
     backgroundColor: Colors.dark.backgroundRoot,
   },
 });
