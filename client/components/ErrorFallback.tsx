@@ -68,7 +68,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
         </ThemedText>
 
         <ThemedText type="body" style={styles.message}>
-          Shuffles hit a wrong note. Let's get you back on track.
+          FlowState hit a wrong note. Let's get you back on track.
         </ThemedText>
 
         <Pressable
@@ -86,7 +86,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
             type="body"
             style={[styles.buttonText, { color: Colors.dark.buttonText }]}
           >
-            Restart Shuffles
+            Restart FlowState
           </ThemedText>
         </Pressable>
       </View>

@@ -1,7 +1,7 @@
-# Shuffles - Smart Playlist Shuffle App
+# FlowState - Smart Playlist Shuffle App
 
 ## Overview
-Shuffles is a music app that delivers truly random playlist shuffles while intelligently avoiding artist/album repetition. Built for music listeners who are tired of predictable shuffle algorithms.
+FlowState is a music app that delivers truly random playlist shuffles while intelligently avoiding artist/album repetition. Built for music listeners who are tired of predictable shuffle algorithms.
 
 ## Project Architecture
 - **Frontend**: React Native with Expo (port 8081)

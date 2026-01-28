@@ -134,7 +134,7 @@ export default function SettingsScreen() {
 
         <View style={styles.footer}>
           <ThemedText type="caption" secondary style={styles.version}>
-            Shuffles v1.0.0
+            FlowState v1.0.0
           </ThemedText>
         </View>
       </Animated.View>

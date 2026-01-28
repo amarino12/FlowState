@@ -31,7 +31,7 @@ export default function HomeStackNavigator() {
         name="Home"
         component={HomeScreen}
         options={{
-          headerTitle: () => <HeaderTitle title="Shuffles" showIcon />,
+          headerTitle: () => <HeaderTitle title="FlowState" showIcon />,
         }}
       />
     </Stack.Navigator>

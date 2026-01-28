@@ -1,23 +1,23 @@
 {
   "expo": {
-    "name": "Shuffles",
-    "slug": "shuffles",
+    "name": "FlowState",
+    "slug": "flowstate",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "shuffles",
+    "scheme": "flowstate",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.shuffles.app"
+      "bundleIdentifier": "com.flowstate.app"
     },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#0A0A0A",
         "foregroundImage": "./assets/images/icon.png"
       },
-      "package": "com.shuffles.app",
+      "package": "com.flowstate.app",
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false
     },

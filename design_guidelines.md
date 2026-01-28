@@ -1,4 +1,4 @@
-# Shuffles - Design Guidelines
+# FlowState - Design Guidelines
 
 ## Brand Identity
 **Purpose**: A music app that delivers truly random playlist shuffles while intelligently avoiding artist/album repetition, for listeners tired of predictable shuffle algorithms.
