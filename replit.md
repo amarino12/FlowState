@@ -68,7 +68,27 @@ The `smartShuffle` function in `data/mockData.ts`:
 - Frontend: `npm run expo:dev` (port 8081)
 - Backend: `npm run server:dev` (port 5000)
 
+## Authentication System
+- **Login Screen**: Email/password authentication with Apple Sign-In (iOS) and Google Sign-In
+- **Backend**: JWT-based auth with bcrypt password hashing
+- **Endpoints**:
+  - POST /api/auth/register - Create new user
+  - POST /api/auth/login - Login with credentials
+  - POST /api/auth/logout - Logout user
+  - GET /api/auth/me - Get current user session
+- **Storage**: Tokens stored in AsyncStorage, backend uses in-memory storage (MemStorage)
+
+## Now Playing Bar
+- Persistent music player bar positioned above the tab bar
+- Shows current song info (title, artist, album art)
+- Play/pause and skip controls
+- Uses PlayerContext for state management across the app
+
 ## Recent Changes
+- Added full authentication system with email/password and social login options
+- Implemented NowPlayingBar component with player controls
+- Created PlayerContext for music playback state management
+- Fixed tab bar height calculation using safe area insets
 - Initial MVP build with all core screens
 - Implemented smart shuffle algorithm
 - Created design system with dark/mint theme
