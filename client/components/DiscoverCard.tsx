@@ -1,0 +1,158 @@
+import React from "react";
+import { StyleSheet, View, Image, Pressable } from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  FadeIn,
+} from "react-native-reanimated";
+import { Feather } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+
+import { ThemedText } from "@/components/ThemedText";
+import { useTheme } from "@/hooks/useTheme";
+import { Spacing, BorderRadius, Colors } from "@/constants/theme";
+import { DiscoverSong } from "@/types/music";
+import { formatDuration } from "@/data/mockData";
+
+interface DiscoverCardProps {
+  song: DiscoverSong;
+  onPress: () => void;
+  onAddPress: () => void;
+  index?: number;
+}
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+export function DiscoverCard({
+  song,
+  onPress,
+  onAddPress,
+  index = 0,
+}: DiscoverCardProps) {
+  const { theme } = useTheme();
+  const scale = useSharedValue(1);
+  const addScale = useSharedValue(1);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const addAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: addScale.value }],
+  }));
+
+  const handlePressIn = () => {
+    scale.value = withSpring(0.98, { damping: 15, stiffness: 150 });
+  };
+
+  const handlePressOut = () => {
+    scale.value = withSpring(1, { damping: 15, stiffness: 150 });
+  };
+
+  const handlePress = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    onPress();
+  };
+
+  const handleAddPressIn = () => {
+    addScale.value = withSpring(0.85, { damping: 15, stiffness: 150 });
+  };
+
+  const handleAddPressOut = () => {
+    addScale.value = withSpring(1, { damping: 15, stiffness: 150 });
+  };
+
+  const handleAddPress = () => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    onAddPress();
+  };
+
+  return (
+    <Animated.View entering={FadeIn.delay(index * 80).duration(300)}>
+      <AnimatedPressable
+        onPress={handlePress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        style={[
+          styles.container,
+          { backgroundColor: theme.backgroundDefault },
+          animatedStyle,
+        ]}
+      >
+        <Image
+          source={require("../../assets/images/default-playlist-cover.png")}
+          style={styles.artwork}
+        />
+        <View style={styles.content}>
+          <View style={styles.info}>
+            <ThemedText type="headline" numberOfLines={1}>
+              {song.title}
+            </ThemedText>
+            <ThemedText type="body" secondary numberOfLines={1}>
+              {song.artist}
+            </ThemedText>
+            <View style={styles.matchRow}>
+              <Feather name="zap" size={12} color={Colors.dark.primary} />
+              <ThemedText type="caption" style={{ color: Colors.dark.primary }}>
+                {song.matchReason}
+              </ThemedText>
+            </View>
+          </View>
+          <View style={styles.actions}>
+            <ThemedText type="caption" secondary>
+              {formatDuration(song.duration)}
+            </ThemedText>
+            <AnimatedPressable
+              onPress={handleAddPress}
+              onPressIn={handleAddPressIn}
+              onPressOut={handleAddPressOut}
+              style={[styles.addButton, addAnimatedStyle]}
+            >
+              <Feather name="plus" size={20} color={Colors.dark.primary} />
+            </AnimatedPressable>
+          </View>
+        </View>
+      </AnimatedPressable>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flexDirection: "row",
+    borderRadius: BorderRadius.md,
+    overflow: "hidden",
+  },
+  artwork: {
+    width: 100,
+    height: 100,
+  },
+  content: {
+    flex: 1,
+    flexDirection: "row",
+    padding: Spacing.md,
+  },
+  info: {
+    flex: 1,
+    justifyContent: "center",
+  },
+  matchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+    marginTop: Spacing.xs,
+  },
+  actions: {
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+  },
+  addButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "rgba(77, 255, 184, 0.15)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});

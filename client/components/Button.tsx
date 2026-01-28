@@ -6,16 +6,20 @@ import Animated, {
   withSpring,
   WithSpringConfig,
 } from "react-native-reanimated";
+import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
-import { BorderRadius, Spacing } from "@/constants/theme";
+import { BorderRadius, Spacing, Colors } from "@/constants/theme";
 
 interface ButtonProps {
   onPress?: () => void;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   disabled?: boolean;
+  variant?: "primary" | "secondary" | "ghost";
+  size?: "small" | "medium" | "large";
+  haptic?: boolean;
 }
 
 const springConfig: WithSpringConfig = {
@@ -23,7 +27,6 @@ const springConfig: WithSpringConfig = {
   mass: 0.3,
   stiffness: 150,
   overshootClamping: true,
-  energyThreshold: 0.001,
 };
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -33,6 +36,9 @@ export function Button({
   children,
   style,
   disabled = false,
+  variant = "primary",
+  size = "medium",
+  haptic = true,
 }: ButtonProps) {
   const { theme } = useTheme();
   const scale = useSharedValue(1);
@@ -43,7 +49,7 @@ export function Button({
 
   const handlePressIn = () => {
     if (!disabled) {
-      scale.value = withSpring(0.98, springConfig);
+      scale.value = withSpring(0.96, springConfig);
     }
   };
 
@@ -53,16 +59,67 @@ export function Button({
     }
   };
 
+  const handlePress = () => {
+    if (!disabled && onPress) {
+      if (haptic) {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      }
+      onPress();
+    }
+  };
+
+  const getBackgroundColor = () => {
+    if (disabled) return theme.backgroundSecondary;
+    switch (variant) {
+      case "primary":
+        return Colors.dark.primary;
+      case "secondary":
+        return theme.backgroundSecondary;
+      case "ghost":
+        return "transparent";
+      default:
+        return Colors.dark.primary;
+    }
+  };
+
+  const getTextColor = () => {
+    if (disabled) return theme.textSecondary;
+    switch (variant) {
+      case "primary":
+        return theme.buttonText;
+      case "secondary":
+        return theme.text;
+      case "ghost":
+        return theme.primary;
+      default:
+        return theme.buttonText;
+    }
+  };
+
+  const getHeight = () => {
+    switch (size) {
+      case "small":
+        return 40;
+      case "medium":
+        return Spacing.buttonHeight;
+      case "large":
+        return 60;
+      default:
+        return Spacing.buttonHeight;
+    }
+  };
+
   return (
     <AnimatedPressable
-      onPress={disabled ? undefined : onPress}
+      onPress={handlePress}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       disabled={disabled}
       style={[
         styles.button,
         {
-          backgroundColor: theme.link,
+          backgroundColor: getBackgroundColor(),
+          height: getHeight(),
           opacity: disabled ? 0.5 : 1,
         },
         style,
@@ -70,8 +127,8 @@ export function Button({
       ]}
     >
       <ThemedText
-        type="body"
-        style={[styles.buttonText, { color: theme.buttonText }]}
+        type={size === "small" ? "small" : "body"}
+        style={[styles.buttonText, { color: getTextColor() }]}
       >
         {children}
       </ThemedText>
@@ -81,10 +138,10 @@ export function Button({
 
 const styles = StyleSheet.create({
   button: {
-    height: Spacing.buttonHeight,
-    borderRadius: BorderRadius.full,
+    borderRadius: BorderRadius.sm,
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: Spacing.xl,
   },
   buttonText: {
     fontWeight: "600",
