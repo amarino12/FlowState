@@ -3,7 +3,7 @@ import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import { Platform, StyleSheet, View } from "react-native";
-import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import HomeStackNavigator from "@/navigation/HomeStackNavigator";
 import PlaylistsStackNavigator from "@/navigation/PlaylistsStackNavigator";
@@ -22,22 +22,15 @@ export type MainTabParamList = {
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
-function TabNavigatorContent() {
-  const { playerState } = usePlayer();
-  const tabBarHeight = useBottomTabBarHeight();
-  
-  const nowPlayingOffset = tabBarHeight + Spacing.sm;
-
-  return (
-    <>
-      {playerState.currentSong ? (
-        <NowPlayingBar bottomOffset={nowPlayingOffset} />
-      ) : null}
-    </>
-  );
-}
+const TAB_BAR_HEIGHT = 49;
 
 export default function MainTabNavigator() {
+  const { playerState } = usePlayer();
+  const insets = useSafeAreaInsets();
+  
+  const tabBarTotalHeight = TAB_BAR_HEIGHT + insets.bottom;
+  const nowPlayingOffset = tabBarTotalHeight + Spacing.sm;
+
   return (
     <View style={styles.container}>
       <Tab.Navigator
@@ -109,7 +102,9 @@ export default function MainTabNavigator() {
           }}
         />
       </Tab.Navigator>
-      <TabNavigatorContent />
+      {playerState.currentSong ? (
+        <NowPlayingBar bottomOffset={nowPlayingOffset} />
+      ) : null}
     </View>
   );
 }
