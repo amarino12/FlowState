@@ -26,7 +26,7 @@ type AuthMode = 'login' | 'register';
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
-  const { login, register, loginWithGoogle, loginWithApple } = useAuth();
+  const { login, register, loginWithGoogle, loginWithApple, continueAsGuest } = useAuth();
   
   const [mode, setMode] = useState<AuthMode>('login');
   const [email, setEmail] = useState('');
@@ -238,7 +238,20 @@ export default function LoginScreen() {
             </Pressable>
           </Animated.View>
 
-          <Animated.View entering={FadeInDown.delay(500).springify()} style={styles.footer}>
+          <Animated.View entering={FadeInDown.delay(500).springify()} style={styles.guestContainer}>
+            <Pressable 
+              style={styles.guestButton} 
+              onPress={continueAsGuest}
+              testID="button-guest"
+            >
+              <Feather name="user" size={20} color={Colors.dark.textSecondary} />
+              <ThemedText type="body" secondary>
+                Continue as Guest
+              </ThemedText>
+            </Pressable>
+          </Animated.View>
+
+          <Animated.View entering={FadeInDown.delay(600).springify()} style={styles.footer}>
             <ThemedText type="body" secondary>
               {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}
             </ThemedText>
@@ -391,5 +404,15 @@ const styles = StyleSheet.create({
   linkText: {
     color: Colors.dark.primary,
     fontWeight: '600',
+  },
+  guestContainer: {
+    marginTop: Spacing['2xl'],
+    alignItems: 'center',
+  },
+  guestButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    padding: Spacing.md,
   },
 });

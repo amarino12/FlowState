@@ -14,10 +14,12 @@ interface AuthContextType {
   user: User | null;
   isLoading: boolean;
   isAuthenticated: boolean;
+  isGuest: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, displayName: string) => Promise<void>;
   loginWithGoogle: () => Promise<void>;
   loginWithApple: (identityToken: string, fullName?: string) => Promise<void>;
+  continueAsGuest: () => void;
   logout: () => Promise<void>;
 }
 
@@ -28,6 +30,7 @@ const AUTH_TOKEN_KEY = 'flowstate_auth_token';
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isGuest, setIsGuest] = useState(false);
 
   useEffect(() => {
     checkAuthStatus();
@@ -109,6 +112,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(userData);
   }, []);
 
+  const continueAsGuest = useCallback(() => {
+    const guestUser: User = {
+      id: 'guest',
+      email: 'guest@flowstate.app',
+      displayName: 'Guest',
+      provider: 'email',
+    };
+    setUser(guestUser);
+    setIsGuest(true);
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
@@ -123,6 +137,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       await AsyncStorage.removeItem(AUTH_TOKEN_KEY);
       setUser(null);
+      setIsGuest(false);
     }
   }, []);
 
@@ -132,10 +147,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         isLoading,
         isAuthenticated: !!user,
+        isGuest,
         login,
         register,
         loginWithGoogle,
         loginWithApple,
+        continueAsGuest,
         logout,
       }}
     >
