@@ -12,8 +12,8 @@ import { ThemedText } from "@/components/ThemedText";
 import { ThemedView } from "@/components/ThemedView";
 import { EmptyState } from "@/components/EmptyState";
 import { ShuffleHistoryCard } from "@/components/ShuffleHistoryCard";
-import { FloatingShuffleButton } from "@/components/FloatingShuffleButton";
 import { Card } from "@/components/Card";
+import { Button } from "@/components/Button";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, Colors, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -41,18 +41,18 @@ export default function HomeScreen() {
     }, 1000);
   }, []);
 
-  const handleShuffle = () => {
-    if (mockPlaylists.length > 0) {
+  const handleShuffleAll = () => {
+    const allSongs = mockPlaylists.flatMap(p => p.songs);
+    if (allSongs.length > 0) {
       setIsShuffling(true);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       
-      const randomPlaylist = mockPlaylists[Math.floor(Math.random() * mockPlaylists.length)];
-      const shuffled = smartShuffle(randomPlaylist.songs);
+      const shuffled = smartShuffle(allSongs);
       
       const newHistory: ShuffleHistory = {
         id: Date.now().toString(),
-        playlistId: randomPlaylist.id,
-        playlistName: randomPlaylist.name,
+        playlistId: "all",
+        playlistName: "All Songs",
         timestamp: new Date(),
         songCount: shuffled.length,
       };
@@ -62,8 +62,8 @@ export default function HomeScreen() {
       setTimeout(() => {
         setIsShuffling(false);
         navigation.navigate("ShuffleResult", {
-          playlistId: randomPlaylist.id,
-          playlistName: randomPlaylist.name,
+          playlistId: "all",
+          playlistName: "All Songs",
         });
       }, 500);
     }
@@ -101,6 +101,19 @@ export default function HomeScreen() {
         </View>
       </Card>
 
+      <Button 
+        onPress={handleShuffleAll} 
+        style={styles.shuffleAllButton}
+        disabled={isShuffling || mockPlaylists.length === 0}
+      >
+        <View style={styles.shuffleAllContent}>
+          <Feather name="shuffle" size={20} color={theme.buttonText} />
+          <ThemedText type="body" style={{ color: theme.buttonText, fontWeight: "600", marginLeft: Spacing.sm }}>
+            Shuffle All Songs
+          </ThemedText>
+        </View>
+      </Button>
+
       <ThemedText type="headline" style={styles.sectionTitle}>
         Recent Shuffles
       </ThemedText>
@@ -123,7 +136,7 @@ export default function HomeScreen() {
           styles.listContent,
           {
             paddingTop: headerHeight + Spacing.xl,
-            paddingBottom: tabBarHeight + Spacing.floatingButtonSize + Spacing["3xl"],
+            paddingBottom: tabBarHeight + Spacing.xl,
           },
           history.length === 0 && styles.emptyListContent,
         ]}
@@ -147,10 +160,6 @@ export default function HomeScreen() {
             tintColor={Colors.dark.primary}
           />
         }
-      />
-      <FloatingShuffleButton
-        onPress={handleShuffle}
-        disabled={isShuffling || mockPlaylists.length === 0}
       />
     </View>
   );
@@ -202,5 +211,12 @@ const styles = StyleSheet.create({
   },
   separator: {
     height: Spacing.md,
+  },
+  shuffleAllButton: {
+    marginBottom: Spacing["2xl"],
+  },
+  shuffleAllContent: {
+    flexDirection: "row",
+    alignItems: "center",
   },
 });
