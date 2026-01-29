@@ -12,10 +12,12 @@ FlowState is a music app that delivers truly random playlist shuffles while inte
 ## Key Features
 - Smart shuffle algorithm that prevents consecutive songs from the same artist or album
 - 4-tab navigation: Home, Playlists, Discover, Profile
-- Floating shuffle button on Home screen
+- "Shuffle All Songs" button on Home screen (shuffles songs from all playlists)
+- Each playlist has its own shuffle button (shuffles only that playlist's songs)
 - Playlist management with grid view
 - Song discovery with personalized recommendations
 - Dark theme with vibrant purple (#A855F7) accent
+- Continue as Guest option for exploring without an account
 
 ## Design System
 - **Colors**: Dark background (#0A0A0A), Purple accent (#A855F7)
