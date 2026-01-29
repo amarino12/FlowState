@@ -15,10 +15,10 @@ FlowState is a music app that delivers truly random playlist shuffles while inte
 - Floating shuffle button on Home screen
 - Playlist management with grid view
 - Song discovery with personalized recommendations
-- Dark theme with electric mint (#4DFFB8) accent
+- Dark theme with vibrant purple (#A855F7) accent
 
 ## Design System
-- **Colors**: Dark background (#0A0A0A), Mint accent (#4DFFB8)
+- **Colors**: Dark background (#0A0A0A), Purple accent (#A855F7)
 - **Typography**: Inter font family (Regular, SemiBold, Bold)
 - **Spacing**: Uses consistent spacing scale from theme.ts
 - **Components**: Button, Card, EmptyState, SongItem, PlaylistCard
@@ -85,11 +85,15 @@ The `smartShuffle` function in `data/mockData.ts`:
 - Uses PlayerContext for state management across the app
 
 ## Recent Changes
+- Changed color scheme from mint (#4DFFB8) to purple (#A855F7)
 - Added full authentication system with email/password and social login options
 - Implemented NowPlayingBar component with player controls
 - Created PlayerContext for music playback state management
 - Fixed tab bar height calculation using safe area insets
 - Initial MVP build with all core screens
 - Implemented smart shuffle algorithm
-- Created design system with dark/mint theme
+- Created design system with dark/purple theme
 - Generated all visual assets
+
+## Notes
+- Spotify integration deferred - user can provide credentials later to enable real playlist data

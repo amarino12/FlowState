@@ -71,11 +71,11 @@
 ## Color Palette
 - **Background**: #0A0A0A (deep black with warmth)
 - **Surface**: #1A1A1A (elevated cards)
-- **Primary**: #4DFFB8 (electric mint - for shuffle button, active states)
+- **Primary**: #A855F7 (vibrant purple - for shuffle button, active states)
 - **Secondary**: #2A2A2A (subtle borders, dividers)
 - **Text Primary**: #FFFFFF
 - **Text Secondary**: #B3B3B3
-- **Semantic Success**: #4DFFB8 (same as primary)
+- **Semantic Success**: #22C55E (green)
 - **Semantic Error**: #FF4D6A
 
 ## Typography
@@ -96,10 +96,10 @@
 - **Transitions**: 200ms ease-in-out for all state changes
 
 ## Assets to Generate
-1. **icon.png** - App icon: Abstract waveform/shuffle symbol in Primary color on dark background
+1. **icon.png** - App icon: Abstract waveform/shuffle symbol in Primary purple color on dark background
 2. **splash-icon.png** - Same as app icon
-3. **empty-shuffle.png** - WHERE: Home screen empty state. Gentle abstract music waves in muted mint/gray tones
-4. **empty-playlists.png** - WHERE: Playlists screen empty state. Simple playlist icon with subtle gradient
+3. **empty-shuffle.png** - WHERE: Home screen empty state. Gentle abstract music waves in muted purple/gray tones
+4. **empty-playlists.png** - WHERE: Playlists screen empty state. Simple playlist icon with subtle purple gradient
 5. **empty-discover.png** - WHERE: Discover screen empty state. Constellation-like dots connecting (discovery metaphor)
-6. **default-avatar.png** - WHERE: Profile screen. Minimal geometric avatar in Primary color
-7. **default-playlist-cover.png** - WHERE: Playlists without custom art. Abstract gradient in brand colors
+6. **default-avatar.png** - WHERE: Profile screen. Minimal geometric avatar in Primary purple color
+7. **default-playlist-cover.png** - WHERE: Playlists without custom art. Abstract gradient in brand purple colors
