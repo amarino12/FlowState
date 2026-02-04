@@ -87,6 +87,7 @@ The `smartShuffle` function in `data/mockData.ts`:
 - Uses PlayerContext for state management across the app
 
 ## Recent Changes
+- Shuffle history now persists across the app - shuffling any playlist or all songs adds an entry to Recent Shuffles on Home screen
 - Made entire app interactive with full playlist management using PlaylistContext
 - All songs are now tappable throughout the app to play in NowPlayingBar
 - Added playlist picker modal in Discover screen for adding songs to specific playlists
