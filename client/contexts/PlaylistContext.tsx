@@ -6,12 +6,14 @@ interface PlaylistContextType {
   playlists: Playlist[];
   allSongs: Song[];
   shuffleHistory: ShuffleHistory[];
+  shuffleCounts: Record<string, number>;
   createPlaylist: (name: string, description?: string) => Playlist;
   deletePlaylist: (playlistId: string) => void;
   addSongToPlaylist: (playlistId: string, song: Song) => void;
   removeSongFromPlaylist: (playlistId: string, songId: string) => void;
   getPlaylistById: (playlistId: string) => Playlist | undefined;
   addShuffleHistory: (playlistId: string, playlistName: string, songCount: number) => void;
+  getShuffleCount: (playlistId: string) => number;
 }
 
 const PlaylistContext = createContext<PlaylistContextType | undefined>(undefined);
@@ -20,6 +22,7 @@ export function PlaylistProvider({ children }: { children: ReactNode }) {
   const [playlists, setPlaylists] = useState<Playlist[]>(mockPlaylists);
   const [allSongs] = useState<Song[]>(mockSongs);
   const [shuffleHistory, setShuffleHistory] = useState<ShuffleHistory[]>([]);
+  const [shuffleCounts, setShuffleCounts] = useState<Record<string, number>>({});
 
   const createPlaylist = useCallback((name: string, description?: string): Playlist => {
     const newPlaylist: Playlist = {
@@ -71,7 +74,15 @@ export function PlaylistProvider({ children }: { children: ReactNode }) {
       songCount,
     };
     setShuffleHistory(prev => [newHistory, ...prev.slice(0, 9)]);
+    setShuffleCounts(prev => ({
+      ...prev,
+      [playlistId]: (prev[playlistId] || 0) + 1,
+    }));
   }, []);
+
+  const getShuffleCount = useCallback((playlistId: string): number => {
+    return shuffleCounts[playlistId] || 0;
+  }, [shuffleCounts]);
 
   return (
     <PlaylistContext.Provider
@@ -79,12 +90,14 @@ export function PlaylistProvider({ children }: { children: ReactNode }) {
         playlists,
         allSongs,
         shuffleHistory,
+        shuffleCounts,
         createPlaylist,
         deletePlaylist,
         addSongToPlaylist,
         removeSongFromPlaylist,
         getPlaylistById,
         addShuffleHistory,
+        getShuffleCount,
       }}
     >
       {children}
