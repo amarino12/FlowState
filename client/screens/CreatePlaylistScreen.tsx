@@ -9,6 +9,7 @@ import * as Haptics from "expo-haptics";
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { useTheme } from "@/hooks/useTheme";
+import { usePlaylists } from "@/contexts/PlaylistContext";
 import { Spacing, Colors, BorderRadius } from "@/constants/theme";
 
 export default function CreatePlaylistScreen() {
@@ -16,6 +17,7 @@ export default function CreatePlaylistScreen() {
   const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
   const navigation = useNavigation();
+  const { createPlaylist } = usePlaylists();
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -23,6 +25,7 @@ export default function CreatePlaylistScreen() {
   const handleCreate = () => {
     if (name.trim()) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      createPlaylist(name.trim(), description.trim() || undefined);
       navigation.goBack();
     }
   };

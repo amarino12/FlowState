@@ -13,9 +13,10 @@ import { ThemedText } from "@/components/ThemedText";
 import { StatCard } from "@/components/StatCard";
 import { Card } from "@/components/Card";
 import { useTheme } from "@/hooks/useTheme";
+import { useAuth } from "@/contexts/AuthContext";
+import { usePlaylists } from "@/contexts/PlaylistContext";
 import { Spacing, Colors, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
-import { mockUserProfile } from "@/data/mockData";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -27,6 +28,8 @@ export default function ProfileScreen() {
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
   const navigation = useNavigation<NavigationProp>();
+  const { user, isGuest } = useAuth();
+  const { playlists } = usePlaylists();
 
   const avatarScale = useSharedValue(1);
 
@@ -46,6 +49,9 @@ export default function ProfileScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     navigation.navigate("Settings");
   };
+
+  const totalSongs = playlists.reduce((acc, p) => acc + p.songs.length, 0);
+  const favoriteArtists = getFavoriteArtists(playlists);
 
   return (
     <ScrollView
@@ -67,8 +73,8 @@ export default function ProfileScreen() {
         >
           <Image
             source={
-              mockUserProfile.avatarUrl
-                ? { uri: mockUserProfile.avatarUrl }
+              user?.avatarUrl
+                ? { uri: user.avatarUrl }
                 : require("../../assets/images/default-avatar.png")
             }
             style={styles.avatar}
@@ -79,59 +85,66 @@ export default function ProfileScreen() {
         </AnimatedPressable>
 
         <ThemedText type="h3" style={styles.displayName}>
-          {mockUserProfile.displayName}
+          {user?.displayName || "Music Lover"}
         </ThemedText>
         <ThemedText type="body" secondary>
-          {mockUserProfile.email}
+          {isGuest ? "Guest Mode" : user?.email}
         </ThemedText>
       </Animated.View>
 
       <View style={styles.statsRow}>
         <StatCard
-          icon="shuffle"
-          label="Total Shuffles"
-          value={mockUserProfile.totalShuffles}
+          icon="list"
+          label="Playlists"
+          value={playlists.length}
           index={0}
         />
         <StatCard
-          icon="heart"
-          label="Favorite Artists"
-          value={mockUserProfile.favoriteArtists.length}
+          icon="music"
+          label="Total Songs"
+          value={totalSongs}
           index={1}
         />
       </View>
 
-      <Animated.View entering={FadeIn.delay(200).duration(400)}>
-        <ThemedText type="headline" style={styles.sectionTitle}>
-          Top Artists
-        </ThemedText>
-        <Card elevation={1} style={styles.artistsCard}>
-          {mockUserProfile.favoriteArtists.map((artist, index) => (
-            <View
-              key={artist}
-              style={[
-                styles.artistRow,
-                index < mockUserProfile.favoriteArtists.length - 1 && {
-                  borderBottomWidth: 1,
-                  borderBottomColor: theme.border,
-                },
-              ]}
-            >
+      {favoriteArtists.length > 0 ? (
+        <Animated.View entering={FadeIn.delay(200).duration(400)}>
+          <ThemedText type="headline" style={styles.sectionTitle}>
+            Top Artists
+          </ThemedText>
+          <Card elevation={1} style={styles.artistsCard}>
+            {favoriteArtists.slice(0, 4).map((artist, index) => (
               <View
+                key={artist.name}
                 style={[
-                  styles.artistRank,
-                  { backgroundColor: theme.backgroundSecondary },
+                  styles.artistRow,
+                  index < Math.min(favoriteArtists.length, 4) - 1 && {
+                    borderBottomWidth: 1,
+                    borderBottomColor: theme.border,
+                  },
                 ]}
               >
-                <ThemedText type="small" style={{ color: Colors.dark.primary }}>
-                  {index + 1}
-                </ThemedText>
+                <View
+                  style={[
+                    styles.artistRank,
+                    { backgroundColor: theme.backgroundSecondary },
+                  ]}
+                >
+                  <ThemedText type="small" style={{ color: Colors.dark.primary }}>
+                    {index + 1}
+                  </ThemedText>
+                </View>
+                <View style={styles.artistInfo}>
+                  <ThemedText type="body">{artist.name}</ThemedText>
+                  <ThemedText type="caption" secondary>
+                    {artist.count} songs
+                  </ThemedText>
+                </View>
               </View>
-              <ThemedText type="body">{artist}</ThemedText>
-            </View>
-          ))}
-        </Card>
-      </Animated.View>
+            ))}
+          </Card>
+        </Animated.View>
+      ) : null}
 
       <Animated.View entering={FadeIn.delay(300).duration(400)}>
         <Card
@@ -160,6 +173,20 @@ export default function ProfileScreen() {
       </Animated.View>
     </ScrollView>
   );
+}
+
+function getFavoriteArtists(playlists: any[]): { name: string; count: number }[] {
+  const artistCount: Record<string, number> = {};
+  
+  playlists.forEach(playlist => {
+    playlist.songs.forEach((song: any) => {
+      artistCount[song.artist] = (artistCount[song.artist] || 0) + 1;
+    });
+  });
+  
+  return Object.entries(artistCount)
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count);
 }
 
 const styles = StyleSheet.create({
@@ -218,6 +245,9 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
+  },
+  artistInfo: {
+    flex: 1,
   },
   settingsCard: {
     marginTop: Spacing.md,

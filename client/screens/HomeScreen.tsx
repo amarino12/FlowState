@@ -15,9 +15,11 @@ import { ShuffleHistoryCard } from "@/components/ShuffleHistoryCard";
 import { Card } from "@/components/Card";
 import { Button } from "@/components/Button";
 import { useTheme } from "@/hooks/useTheme";
+import { usePlayer } from "@/contexts/PlayerContext";
+import { usePlaylists } from "@/contexts/PlaylistContext";
 import { Spacing, Colors, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
-import { mockShuffleHistory, mockPlaylists, smartShuffle } from "@/data/mockData";
+import { smartShuffle } from "@/data/mockData";
 import { ShuffleHistory } from "@/types/music";
 import { Feather } from "@expo/vector-icons";
 
@@ -29,8 +31,10 @@ export default function HomeScreen() {
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
   const navigation = useNavigation<NavigationProp>();
+  const { play } = usePlayer();
+  const { playlists } = usePlaylists();
   
-  const [history, setHistory] = useState<ShuffleHistory[]>(mockShuffleHistory);
+  const [history, setHistory] = useState<ShuffleHistory[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [isShuffling, setIsShuffling] = useState(false);
 
@@ -42,7 +46,7 @@ export default function HomeScreen() {
   }, []);
 
   const handleShuffleAll = () => {
-    const allSongs = mockPlaylists.flatMap(p => p.songs);
+    const allSongs = playlists.flatMap(p => p.songs);
     if (allSongs.length > 0) {
       setIsShuffling(true);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -59,6 +63,10 @@ export default function HomeScreen() {
       
       setHistory([newHistory, ...history]);
       
+      if (shuffled.length > 0) {
+        play(shuffled[0], shuffled);
+      }
+      
       setTimeout(() => {
         setIsShuffling(false);
         navigation.navigate("ShuffleResult", {
@@ -70,8 +78,14 @@ export default function HomeScreen() {
   };
 
   const handleHistoryPress = (item: ShuffleHistory) => {
-    navigation.navigate("PlaylistDetail", { playlistId: item.playlistId });
+    if (item.playlistId === "all") {
+      handleShuffleAll();
+    } else {
+      navigation.navigate("PlaylistDetail", { playlistId: item.playlistId });
+    }
   };
+
+  const totalSongs = playlists.reduce((acc, p) => acc + p.songs.length, 0);
 
   const renderHeader = () => (
     <Animated.View entering={FadeIn.duration(400)} style={styles.header}>
@@ -94,7 +108,7 @@ export default function HomeScreen() {
           <View style={styles.quickActionText}>
             <ThemedText type="headline">Your Playlists</ThemedText>
             <ThemedText type="caption" secondary>
-              {mockPlaylists.length} playlists ready to shuffle
+              {playlists.length} playlists with {totalSongs} songs
             </ThemedText>
           </View>
           <Feather name="chevron-right" size={20} color={theme.textSecondary} />
@@ -104,7 +118,7 @@ export default function HomeScreen() {
       <Button 
         onPress={handleShuffleAll} 
         style={styles.shuffleAllButton}
-        disabled={isShuffling || mockPlaylists.length === 0}
+        disabled={isShuffling || totalSongs === 0}
       >
         <View style={styles.shuffleAllContent}>
           <Feather name="shuffle" size={20} color={theme.buttonText} />
@@ -114,18 +128,20 @@ export default function HomeScreen() {
         </View>
       </Button>
 
-      <ThemedText type="headline" style={styles.sectionTitle}>
-        Recent Shuffles
-      </ThemedText>
+      {history.length > 0 ? (
+        <ThemedText type="headline" style={styles.sectionTitle}>
+          Recent Shuffles
+        </ThemedText>
+      ) : null}
     </Animated.View>
   );
 
   const renderEmptyHistory = () => (
-    <EmptyState
-      image={require("../../assets/images/empty-shuffle.png")}
-      title="No shuffle history yet"
-      description="Tap the shuffle button to start mixing up your playlists"
-    />
+    <View style={styles.emptyHistoryContainer}>
+      <ThemedText type="body" secondary style={styles.emptyHistoryText}>
+        Tap "Shuffle All Songs" to start mixing your music!
+      </ThemedText>
+    </View>
   );
 
   return (
@@ -138,7 +154,6 @@ export default function HomeScreen() {
             paddingTop: headerHeight + Spacing.xl,
             paddingBottom: tabBarHeight + Spacing.xl,
           },
-          history.length === 0 && styles.emptyListContent,
         ]}
         scrollIndicatorInsets={{ bottom: insets.bottom }}
         data={history}
@@ -150,7 +165,7 @@ export default function HomeScreen() {
             index={index}
           />
         )}
-        ListHeaderComponent={history.length > 0 ? renderHeader : null}
+        ListHeaderComponent={renderHeader}
         ListEmptyComponent={renderEmptyHistory}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         refreshControl={
@@ -218,5 +233,12 @@ const styles = StyleSheet.create({
   shuffleAllContent: {
     flexDirection: "row",
     alignItems: "center",
+  },
+  emptyHistoryContainer: {
+    paddingVertical: Spacing.xl,
+    alignItems: "center",
+  },
+  emptyHistoryText: {
+    textAlign: "center",
   },
 });

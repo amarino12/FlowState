@@ -1,28 +1,36 @@
 import React, { useState, useCallback } from "react";
-import { StyleSheet, View, FlatList, RefreshControl } from "react-native";
+import { StyleSheet, View, FlatList, RefreshControl, Modal, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import Animated, { FadeIn } from "react-native-reanimated";
+import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
 import { EmptyState } from "@/components/EmptyState";
 import { DiscoverCard } from "@/components/DiscoverCard";
+import { Card } from "@/components/Card";
 import { useTheme } from "@/hooks/useTheme";
-import { Spacing, Colors } from "@/constants/theme";
+import { usePlayer } from "@/contexts/PlayerContext";
+import { usePlaylists } from "@/contexts/PlaylistContext";
+import { Spacing, Colors, BorderRadius } from "@/constants/theme";
 import { mockDiscoverSongs } from "@/data/mockData";
-import { DiscoverSong } from "@/types/music";
+import { DiscoverSong, Song, Playlist } from "@/types/music";
 
 export default function DiscoverScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
+  const { play } = usePlayer();
+  const { playlists, addSongToPlaylist } = usePlaylists();
 
   const [songs, setSongs] = useState<DiscoverSong[]>(mockDiscoverSongs);
   const [refreshing, setRefreshing] = useState(false);
   const [addedSongs, setAddedSongs] = useState<Set<string>>(new Set());
+  const [selectedSong, setSelectedSong] = useState<DiscoverSong | null>(null);
+  const [showPlaylistPicker, setShowPlaylistPicker] = useState(false);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -35,10 +43,36 @@ export default function DiscoverScreen() {
 
   const handleSongPress = (song: DiscoverSong) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const playSong: Song = {
+      id: song.id,
+      title: song.title,
+      artist: song.artist,
+      album: song.album,
+      duration: song.duration,
+    };
+    play(playSong, [playSong]);
   };
 
   const handleAddSong = (song: DiscoverSong) => {
-    setAddedSongs((prev) => new Set([...prev, song.id]));
+    setSelectedSong(song);
+    setShowPlaylistPicker(true);
+  };
+
+  const handleSelectPlaylist = (playlist: Playlist) => {
+    if (selectedSong) {
+      const songToAdd: Song = {
+        id: selectedSong.id,
+        title: selectedSong.title,
+        artist: selectedSong.artist,
+        album: selectedSong.album,
+        duration: selectedSong.duration,
+      };
+      addSongToPlaylist(playlist.id, songToAdd);
+      setAddedSongs((prev) => new Set([...prev, selectedSong.id]));
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }
+    setShowPlaylistPicker(false);
+    setSelectedSong(null);
   };
 
   const renderHeader = () => (
@@ -78,6 +112,7 @@ export default function DiscoverScreen() {
             onPress={() => handleSongPress(item)}
             onAddPress={() => handleAddSong(item)}
             index={index}
+            isAdded={addedSongs.has(item.id)}
           />
         )}
         ListHeaderComponent={songs.length > 0 ? renderHeader : null}
@@ -91,6 +126,73 @@ export default function DiscoverScreen() {
           />
         }
       />
+
+      <Modal
+        visible={showPlaylistPicker}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowPlaylistPicker(false)}
+      >
+        <Pressable 
+          style={styles.modalOverlay} 
+          onPress={() => setShowPlaylistPicker(false)}
+        >
+          <Pressable style={[styles.modalContent, { backgroundColor: theme.backgroundDefault }]}>
+            <View style={styles.modalHeader}>
+              <ThemedText type="h3">Add to Playlist</ThemedText>
+              <Pressable onPress={() => setShowPlaylistPicker(false)}>
+                <Feather name="x" size={24} color={theme.text} />
+              </Pressable>
+            </View>
+            
+            {selectedSong ? (
+              <View style={styles.selectedSongInfo}>
+                <ThemedText type="body" numberOfLines={1}>
+                  {selectedSong.title}
+                </ThemedText>
+                <ThemedText type="caption" secondary numberOfLines={1}>
+                  {selectedSong.artist}
+                </ThemedText>
+              </View>
+            ) : null}
+
+            {playlists.length === 0 ? (
+              <View style={styles.emptyPlaylistsContainer}>
+                <ThemedText type="body" secondary>
+                  No playlists yet. Create one first!
+                </ThemedText>
+              </View>
+            ) : (
+              <FlatList
+                data={playlists}
+                keyExtractor={(item) => item.id}
+                renderItem={({ item }) => (
+                  <Pressable
+                    style={[styles.playlistItem, { borderBottomColor: theme.border }]}
+                    onPress={() => handleSelectPlaylist(item)}
+                  >
+                    <View style={styles.playlistItemContent}>
+                      <View style={[styles.playlistIcon, { backgroundColor: theme.backgroundSecondary }]}>
+                        <Feather name="music" size={18} color={Colors.dark.primary} />
+                      </View>
+                      <View style={styles.playlistInfo}>
+                        <ThemedText type="body" numberOfLines={1}>
+                          {item.name}
+                        </ThemedText>
+                        <ThemedText type="caption" secondary>
+                          {item.songs.length} songs
+                        </ThemedText>
+                      </View>
+                      <Feather name="plus-circle" size={24} color={Colors.dark.primary} />
+                    </View>
+                  </Pressable>
+                )}
+                style={styles.playlistList}
+              />
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -114,5 +216,57 @@ const styles = StyleSheet.create({
   },
   separator: {
     height: Spacing.md,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.7)",
+    justifyContent: "flex-end",
+  },
+  modalContent: {
+    borderTopLeftRadius: BorderRadius.lg,
+    borderTopRightRadius: BorderRadius.lg,
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing["3xl"],
+    maxHeight: "70%",
+  },
+  modalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: Spacing.lg,
+    marginBottom: Spacing.lg,
+  },
+  selectedSongInfo: {
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(255,255,255,0.1)",
+    marginBottom: Spacing.md,
+  },
+  playlistList: {
+    paddingHorizontal: Spacing.lg,
+  },
+  playlistItem: {
+    paddingVertical: Spacing.md,
+    borderBottomWidth: 1,
+  },
+  playlistItemContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+  },
+  playlistIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: BorderRadius.sm,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  playlistInfo: {
+    flex: 1,
+  },
+  emptyPlaylistsContainer: {
+    padding: Spacing["2xl"],
+    alignItems: "center",
   },
 });

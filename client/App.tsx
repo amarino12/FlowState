@@ -20,6 +20,7 @@ import RootStackNavigator from "@/navigation/RootStackNavigator";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { PlayerProvider } from "@/contexts/PlayerContext";
+import { PlaylistProvider } from "@/contexts/PlaylistContext";
 import { Colors } from "@/constants/theme";
 
 SplashScreen.preventAutoHideAsync();
@@ -62,6 +63,7 @@ export default function App() {
           <GestureHandlerRootView style={styles.root}>
             <KeyboardProvider>
               <AuthProvider>
+                <PlaylistProvider>
                 <PlayerProvider>
                   <NavigationContainer
                     theme={{
@@ -98,6 +100,7 @@ export default function App() {
                   </NavigationContainer>
                   <StatusBar style="light" />
                 </PlayerProvider>
+                </PlaylistProvider>
               </AuthProvider>
             </KeyboardProvider>
           </GestureHandlerRootView>

@@ -20,6 +20,7 @@ interface DiscoverCardProps {
   onPress: () => void;
   onAddPress: () => void;
   index?: number;
+  isAdded?: boolean;
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -29,6 +30,7 @@ export function DiscoverCard({
   onPress,
   onAddPress,
   index = 0,
+  isAdded = false,
 }: DiscoverCardProps) {
   const { theme } = useTheme();
   const scale = useSharedValue(1);
@@ -104,12 +106,20 @@ export function DiscoverCard({
               {formatDuration(song.duration)}
             </ThemedText>
             <AnimatedPressable
-              onPress={handleAddPress}
-              onPressIn={handleAddPressIn}
-              onPressOut={handleAddPressOut}
-              style={[styles.addButton, addAnimatedStyle]}
+              onPress={isAdded ? undefined : handleAddPress}
+              onPressIn={isAdded ? undefined : handleAddPressIn}
+              onPressOut={isAdded ? undefined : handleAddPressOut}
+              style={[
+                styles.addButton, 
+                addAnimatedStyle,
+                isAdded && styles.addedButton,
+              ]}
             >
-              <Feather name="plus" size={20} color={Colors.dark.primary} />
+              <Feather 
+                name={isAdded ? "check" : "plus"} 
+                size={20} 
+                color={isAdded ? "#fff" : Colors.dark.primary} 
+              />
             </AnimatedPressable>
           </View>
         </View>
@@ -151,8 +161,11 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "rgba(77, 255, 184, 0.15)",
+    backgroundColor: "rgba(168, 85, 247, 0.15)",
     alignItems: "center",
     justifyContent: "center",
+  },
+  addedButton: {
+    backgroundColor: Colors.dark.primary,
   },
 });

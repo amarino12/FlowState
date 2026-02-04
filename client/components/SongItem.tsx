@@ -37,7 +37,7 @@ export function SongItem({
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
-    backgroundColor: `rgba(77, 255, 184, ${bgOpacity.value * 0.1})`,
+    backgroundColor: `rgba(168, 85, 247, ${bgOpacity.value * 0.1})`,
   }));
 
   const handlePressIn = () => {

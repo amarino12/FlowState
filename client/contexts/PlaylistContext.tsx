@@ -1,0 +1,85 @@
+import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
+import { Playlist, Song } from '@/types/music';
+import { mockPlaylists, mockSongs } from '@/data/mockData';
+
+interface PlaylistContextType {
+  playlists: Playlist[];
+  allSongs: Song[];
+  createPlaylist: (name: string, description?: string) => Playlist;
+  deletePlaylist: (playlistId: string) => void;
+  addSongToPlaylist: (playlistId: string, song: Song) => void;
+  removeSongFromPlaylist: (playlistId: string, songId: string) => void;
+  getPlaylistById: (playlistId: string) => Playlist | undefined;
+}
+
+const PlaylistContext = createContext<PlaylistContextType | undefined>(undefined);
+
+export function PlaylistProvider({ children }: { children: ReactNode }) {
+  const [playlists, setPlaylists] = useState<Playlist[]>(mockPlaylists);
+  const [allSongs] = useState<Song[]>(mockSongs);
+
+  const createPlaylist = useCallback((name: string, description?: string): Playlist => {
+    const newPlaylist: Playlist = {
+      id: Date.now().toString(),
+      name,
+      description,
+      songs: [],
+      createdAt: new Date(),
+    };
+    setPlaylists(prev => [newPlaylist, ...prev]);
+    return newPlaylist;
+  }, []);
+
+  const deletePlaylist = useCallback((playlistId: string) => {
+    setPlaylists(prev => prev.filter(p => p.id !== playlistId));
+  }, []);
+
+  const addSongToPlaylist = useCallback((playlistId: string, song: Song) => {
+    setPlaylists(prev => prev.map(playlist => {
+      if (playlist.id === playlistId) {
+        const songExists = playlist.songs.some(s => s.id === song.id);
+        if (!songExists) {
+          return { ...playlist, songs: [...playlist.songs, song] };
+        }
+      }
+      return playlist;
+    }));
+  }, []);
+
+  const removeSongFromPlaylist = useCallback((playlistId: string, songId: string) => {
+    setPlaylists(prev => prev.map(playlist => {
+      if (playlist.id === playlistId) {
+        return { ...playlist, songs: playlist.songs.filter(s => s.id !== songId) };
+      }
+      return playlist;
+    }));
+  }, []);
+
+  const getPlaylistById = useCallback((playlistId: string): Playlist | undefined => {
+    return playlists.find(p => p.id === playlistId);
+  }, [playlists]);
+
+  return (
+    <PlaylistContext.Provider
+      value={{
+        playlists,
+        allSongs,
+        createPlaylist,
+        deletePlaylist,
+        addSongToPlaylist,
+        removeSongFromPlaylist,
+        getPlaylistById,
+      }}
+    >
+      {children}
+    </PlaylistContext.Provider>
+  );
+}
+
+export function usePlaylists() {
+  const context = useContext(PlaylistContext);
+  if (context === undefined) {
+    throw new Error('usePlaylists must be used within a PlaylistProvider');
+  }
+  return context;
+}

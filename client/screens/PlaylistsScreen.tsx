@@ -13,9 +13,9 @@ import { ThemedText } from "@/components/ThemedText";
 import { EmptyState } from "@/components/EmptyState";
 import { PlaylistCard, ViewMode } from "@/components/PlaylistCard";
 import { useTheme } from "@/hooks/useTheme";
+import { usePlaylists } from "@/contexts/PlaylistContext";
 import { Spacing, Colors, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
-import { mockPlaylists } from "@/data/mockData";
 import { Playlist } from "@/types/music";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -26,8 +26,8 @@ export default function PlaylistsScreen() {
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
   const navigation = useNavigation<NavigationProp>();
+  const { playlists } = usePlaylists();
 
-  const [playlists, setPlaylists] = useState<Playlist[]>(mockPlaylists);
   const [searchQuery, setSearchQuery] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
