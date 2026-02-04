@@ -6,6 +6,7 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { LinearGradient } from "expo-linear-gradient";
 
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
@@ -135,27 +136,58 @@ export default function PlaylistDetailScreen() {
         </ThemedText>
       </View>
       {songs.length > 0 ? (
-        <View style={styles.shuffleTracker}>
-          <View style={styles.shuffleTrackerHeader}>
-            <Feather name="shuffle" size={14} color={Colors.dark.primary} />
-            <ThemedText type="small" style={styles.shuffleTrackerTitle}>
-              Shuffle Tracker
-            </ThemedText>
-          </View>
-          <ThemedText type="caption" secondary style={styles.shuffleTrackerText}>
-            {shuffleCount} of {formatLargeNumber(totalPossibleShuffles)} unique shuffles used
-          </ThemedText>
-          {totalPossibleShuffles !== Infinity ? (
-            <View style={styles.progressBar}>
-              <View 
-                style={[
-                  styles.progressFill, 
-                  { width: `${Math.min((shuffleCount / totalPossibleShuffles) * 100, 100)}%` }
-                ]} 
-              />
+        <LinearGradient
+          colors={['rgba(168, 85, 247, 0.15)', 'rgba(168, 85, 247, 0.05)']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.shuffleTracker}
+        >
+          <View style={styles.shuffleTrackerRow}>
+            <View style={styles.shuffleTrackerIcon}>
+              <Feather name="repeat" size={20} color={Colors.dark.primary} />
             </View>
-          ) : null}
-        </View>
+            <View style={styles.shuffleTrackerContent}>
+              <ThemedText type="small" style={styles.shuffleTrackerTitle}>
+                Shuffle Tracker
+              </ThemedText>
+              <View style={styles.shuffleTrackerStats}>
+                <ThemedText type="h3" style={styles.shuffleCountNumber}>
+                  {shuffleCount}
+                </ThemedText>
+                <ThemedText type="caption" secondary style={styles.shuffleCountLabel}>
+                  {" "}of {formatLargeNumber(totalPossibleShuffles)} unique
+                </ThemedText>
+              </View>
+            </View>
+          </View>
+          {totalPossibleShuffles !== Infinity ? (
+            <View style={styles.progressBarContainer}>
+              <View style={styles.progressBar}>
+                <LinearGradient
+                  colors={[Colors.dark.primary, '#C084FC']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={[
+                    styles.progressFill,
+                    { width: `${Math.max(Math.min((shuffleCount / totalPossibleShuffles) * 100, 100), shuffleCount > 0 ? 3 : 0)}%` }
+                  ]}
+                />
+              </View>
+              <ThemedText type="caption" secondary style={styles.progressPercent}>
+                {((shuffleCount / totalPossibleShuffles) * 100).toFixed(1)}%
+              </ThemedText>
+            </View>
+          ) : (
+            <View style={styles.infiniteContainer}>
+              <ThemedText type="body" style={styles.infiniteSymbol}>
+                {'\u221E'}
+              </ThemedText>
+              <ThemedText type="caption" style={styles.infiniteText}>
+                Virtually unlimited combinations
+              </ThemedText>
+            </View>
+          )}
+        </LinearGradient>
       ) : null}
       <Button onPress={handleShuffle} style={styles.shuffleButton} disabled={songs.length === 0}>
         <View style={styles.shuffleButtonContent}>
@@ -286,33 +318,80 @@ const styles = StyleSheet.create({
   },
   shuffleTracker: {
     width: "100%",
-    backgroundColor: Colors.dark.backgroundSecondary,
-    borderRadius: BorderRadius.md,
-    padding: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.lg,
     marginBottom: Spacing.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(168, 85, 247, 0.3)',
   },
-  shuffleTrackerHeader: {
+  shuffleTrackerRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: Spacing.xs,
+    marginBottom: Spacing.md,
+  },
+  shuffleTrackerIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(168, 85, 247, 0.2)',
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: Spacing.md,
+  },
+  shuffleTrackerContent: {
+    flex: 1,
   },
   shuffleTrackerTitle: {
-    color: Colors.dark.primary,
-    marginLeft: Spacing.xs,
-    fontWeight: "600",
+    color: Colors.dark.textSecondary,
+    marginBottom: 2,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    fontSize: 10,
   },
-  shuffleTrackerText: {
-    marginBottom: Spacing.sm,
+  shuffleTrackerStats: {
+    flexDirection: "row",
+    alignItems: "baseline",
+  },
+  shuffleCountNumber: {
+    color: Colors.dark.primary,
+    fontWeight: "700",
+  },
+  shuffleCountLabel: {
+    marginLeft: 2,
+  },
+  progressBarContainer: {
+    flexDirection: "row",
+    alignItems: "center",
   },
   progressBar: {
-    height: 4,
-    backgroundColor: Colors.dark.border,
-    borderRadius: 2,
+    flex: 1,
+    height: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderRadius: 3,
     overflow: "hidden",
+    marginRight: Spacing.sm,
   },
   progressFill: {
     height: "100%",
-    backgroundColor: Colors.dark.primary,
-    borderRadius: 2,
+    borderRadius: 3,
+  },
+  progressPercent: {
+    width: 45,
+    textAlign: "right",
+  },
+  infiniteContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingTop: Spacing.xs,
+  },
+  infiniteSymbol: {
+    color: Colors.dark.primary,
+    fontSize: 20,
+    fontWeight: "700",
+  },
+  infiniteText: {
+    color: Colors.dark.primary,
+    marginLeft: Spacing.sm,
   },
 });
