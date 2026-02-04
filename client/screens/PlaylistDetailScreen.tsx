@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { StyleSheet, View, FlatList, Image, Pressable, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRoute, RouteProp, useNavigation } from "@react-navigation/native";
@@ -18,6 +18,25 @@ import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { smartShuffle } from "@/data/mockData";
 import { Song } from "@/types/music";
 
+function calculateFactorial(n: number): number {
+  if (n <= 1) return 1;
+  if (n > 20) return Infinity;
+  let result = 1;
+  for (let i = 2; i <= n; i++) {
+    result *= i;
+  }
+  return result;
+}
+
+function formatLargeNumber(num: number): string {
+  if (num === Infinity) return "virtually infinite";
+  if (num >= 1e12) return `${(num / 1e12).toFixed(1)}T`;
+  if (num >= 1e9) return `${(num / 1e9).toFixed(1)}B`;
+  if (num >= 1e6) return `${(num / 1e6).toFixed(1)}M`;
+  if (num >= 1e3) return `${(num / 1e3).toFixed(1)}K`;
+  return num.toLocaleString();
+}
+
 type RouteProps = RouteProp<RootStackParamList, "PlaylistDetail">;
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -27,10 +46,13 @@ export default function PlaylistDetailScreen() {
   const route = useRoute<RouteProps>();
   const navigation = useNavigation<NavigationProp>();
   const { play } = usePlayer();
-  const { getPlaylistById, deletePlaylist, removeSongFromPlaylist, addShuffleHistory } = usePlaylists();
+  const { getPlaylistById, deletePlaylist, removeSongFromPlaylist, addShuffleHistory, getShuffleCount } = usePlaylists();
 
   const playlist = getPlaylistById(route.params.playlistId);
   const [songs, setSongs] = useState<Song[]>(playlist?.songs || []);
+  
+  const shuffleCount = getShuffleCount(route.params.playlistId);
+  const totalPossibleShuffles = useMemo(() => calculateFactorial(songs.length), [songs.length]);
 
   useEffect(() => {
     if (playlist) {
@@ -112,6 +134,29 @@ export default function PlaylistDetailScreen() {
           {Math.floor(totalDuration / 60)} min
         </ThemedText>
       </View>
+      {songs.length > 0 ? (
+        <View style={styles.shuffleTracker}>
+          <View style={styles.shuffleTrackerHeader}>
+            <Feather name="shuffle" size={14} color={Colors.dark.primary} />
+            <ThemedText type="small" style={styles.shuffleTrackerTitle}>
+              Shuffle Tracker
+            </ThemedText>
+          </View>
+          <ThemedText type="caption" secondary style={styles.shuffleTrackerText}>
+            {shuffleCount} of {formatLargeNumber(totalPossibleShuffles)} unique shuffles used
+          </ThemedText>
+          {totalPossibleShuffles !== Infinity ? (
+            <View style={styles.progressBar}>
+              <View 
+                style={[
+                  styles.progressFill, 
+                  { width: `${Math.min((shuffleCount / totalPossibleShuffles) * 100, 100)}%` }
+                ]} 
+              />
+            </View>
+          ) : null}
+        </View>
+      ) : null}
       <Button onPress={handleShuffle} style={styles.shuffleButton} disabled={songs.length === 0}>
         <View style={styles.shuffleButtonContent}>
           <Feather name="shuffle" size={18} color={theme.buttonText} />
@@ -238,5 +283,36 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     marginBottom: Spacing.xs,
+  },
+  shuffleTracker: {
+    width: "100%",
+    backgroundColor: Colors.dark.backgroundElevated,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+    marginBottom: Spacing.lg,
+  },
+  shuffleTrackerHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: Spacing.xs,
+  },
+  shuffleTrackerTitle: {
+    color: Colors.dark.primary,
+    marginLeft: Spacing.xs,
+    fontWeight: "600",
+  },
+  shuffleTrackerText: {
+    marginBottom: Spacing.sm,
+  },
+  progressBar: {
+    height: 4,
+    backgroundColor: Colors.dark.border,
+    borderRadius: 2,
+    overflow: "hidden",
+  },
+  progressFill: {
+    height: "100%",
+    backgroundColor: Colors.dark.primary,
+    borderRadius: 2,
   },
 });
