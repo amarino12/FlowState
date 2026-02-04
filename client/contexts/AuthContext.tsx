@@ -21,6 +21,7 @@ interface AuthContextType {
   loginWithApple: (identityToken: string, fullName?: string) => Promise<void>;
   continueAsGuest: () => void;
   logout: () => Promise<void>;
+  updateProfile: (displayName: string) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -141,6 +142,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const updateProfile = useCallback((displayName: string) => {
+    if (user) {
+      setUser({ ...user, displayName });
+    }
+  }, [user]);
+
   return (
     <AuthContext.Provider
       value={{
@@ -154,6 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loginWithApple,
         continueAsGuest,
         logout,
+        updateProfile,
       }}
     >
       {children}

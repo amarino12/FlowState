@@ -6,6 +6,7 @@ import PlaylistDetailScreen from "@/screens/PlaylistDetailScreen";
 import ShuffleResultScreen from "@/screens/ShuffleResultScreen";
 import SettingsScreen from "@/screens/SettingsScreen";
 import CreatePlaylistScreen from "@/screens/CreatePlaylistScreen";
+import EditProfileScreen from "@/screens/EditProfileScreen";
 import LoginScreen from "@/screens/LoginScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import { useAuth } from "@/contexts/AuthContext";
@@ -18,6 +19,7 @@ export type RootStackParamList = {
   ShuffleResult: { playlistId: string; playlistName: string };
   Settings: undefined;
   CreatePlaylist: undefined;
+  EditProfile: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -83,6 +85,15 @@ export default function RootStackNavigator() {
             component={CreatePlaylistScreen}
             options={{
               headerTitle: "New Playlist",
+              headerTransparent: true,
+              presentation: "modal",
+            }}
+          />
+          <Stack.Screen
+            name="EditProfile"
+            component={EditProfileScreen}
+            options={{
+              headerTitle: "Edit Profile",
               headerTransparent: true,
               presentation: "modal",
             }}

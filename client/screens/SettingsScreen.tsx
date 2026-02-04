@@ -3,6 +3,8 @@ import { StyleSheet, View, ScrollView, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import Animated, { FadeIn } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 
@@ -13,11 +15,13 @@ import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
 import { Spacing, Colors } from "@/constants/theme";
 
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp>();
   const { logout } = useAuth();
 
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
@@ -106,19 +110,7 @@ export default function SettingsScreen() {
           <SettingsRow
             icon="user"
             label="Edit Profile"
-            onPress={() => {}}
-          />
-          <View style={styles.rowSeparator} />
-          <SettingsRow
-            icon="shield"
-            label="Privacy"
-            onPress={() => {}}
-          />
-          <View style={styles.rowSeparator} />
-          <SettingsRow
-            icon="help-circle"
-            label="Help & Support"
-            onPress={() => {}}
+            onPress={() => navigation.navigate("EditProfile")}
           />
         </View>
 
