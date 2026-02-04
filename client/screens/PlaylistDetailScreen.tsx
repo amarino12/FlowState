@@ -27,7 +27,7 @@ export default function PlaylistDetailScreen() {
   const route = useRoute<RouteProps>();
   const navigation = useNavigation<NavigationProp>();
   const { play } = usePlayer();
-  const { getPlaylistById, deletePlaylist, removeSongFromPlaylist } = usePlaylists();
+  const { getPlaylistById, deletePlaylist, removeSongFromPlaylist, addShuffleHistory } = usePlaylists();
 
   const playlist = getPlaylistById(route.params.playlistId);
   const [songs, setSongs] = useState<Song[]>(playlist?.songs || []);
@@ -55,6 +55,7 @@ export default function PlaylistDetailScreen() {
     if (shuffled.length > 0) {
       play(shuffled[0], shuffled);
     }
+    addShuffleHistory(playlist.id, playlist.name, shuffled.length);
     navigation.navigate("ShuffleResult", {
       playlistId: playlist.id,
       playlistName: playlist.name,

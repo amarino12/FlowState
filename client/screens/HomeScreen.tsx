@@ -32,9 +32,8 @@ export default function HomeScreen() {
   const { theme } = useTheme();
   const navigation = useNavigation<NavigationProp>();
   const { play } = usePlayer();
-  const { playlists } = usePlaylists();
+  const { playlists, shuffleHistory, addShuffleHistory } = usePlaylists();
   
-  const [history, setHistory] = useState<ShuffleHistory[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [isShuffling, setIsShuffling] = useState(false);
 
@@ -53,15 +52,7 @@ export default function HomeScreen() {
       
       const shuffled = smartShuffle(allSongs);
       
-      const newHistory: ShuffleHistory = {
-        id: Date.now().toString(),
-        playlistId: "all",
-        playlistName: "All Songs",
-        timestamp: new Date(),
-        songCount: shuffled.length,
-      };
-      
-      setHistory([newHistory, ...history]);
+      addShuffleHistory("all", "All Songs", shuffled.length);
       
       if (shuffled.length > 0) {
         play(shuffled[0], shuffled);
@@ -128,7 +119,7 @@ export default function HomeScreen() {
         </View>
       </Button>
 
-      {history.length > 0 ? (
+      {shuffleHistory.length > 0 ? (
         <ThemedText type="headline" style={styles.sectionTitle}>
           Recent Shuffles
         </ThemedText>
@@ -156,7 +147,7 @@ export default function HomeScreen() {
           },
         ]}
         scrollIndicatorInsets={{ bottom: insets.bottom }}
-        data={history}
+        data={shuffleHistory}
         keyExtractor={(item) => item.id}
         renderItem={({ item, index }) => (
           <ShuffleHistoryCard

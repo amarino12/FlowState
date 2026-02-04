@@ -1,15 +1,17 @@
 import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
-import { Playlist, Song } from '@/types/music';
+import { Playlist, Song, ShuffleHistory } from '@/types/music';
 import { mockPlaylists, mockSongs } from '@/data/mockData';
 
 interface PlaylistContextType {
   playlists: Playlist[];
   allSongs: Song[];
+  shuffleHistory: ShuffleHistory[];
   createPlaylist: (name: string, description?: string) => Playlist;
   deletePlaylist: (playlistId: string) => void;
   addSongToPlaylist: (playlistId: string, song: Song) => void;
   removeSongFromPlaylist: (playlistId: string, songId: string) => void;
   getPlaylistById: (playlistId: string) => Playlist | undefined;
+  addShuffleHistory: (playlistId: string, playlistName: string, songCount: number) => void;
 }
 
 const PlaylistContext = createContext<PlaylistContextType | undefined>(undefined);
@@ -17,6 +19,7 @@ const PlaylistContext = createContext<PlaylistContextType | undefined>(undefined
 export function PlaylistProvider({ children }: { children: ReactNode }) {
   const [playlists, setPlaylists] = useState<Playlist[]>(mockPlaylists);
   const [allSongs] = useState<Song[]>(mockSongs);
+  const [shuffleHistory, setShuffleHistory] = useState<ShuffleHistory[]>([]);
 
   const createPlaylist = useCallback((name: string, description?: string): Playlist => {
     const newPlaylist: Playlist = {
@@ -59,16 +62,29 @@ export function PlaylistProvider({ children }: { children: ReactNode }) {
     return playlists.find(p => p.id === playlistId);
   }, [playlists]);
 
+  const addShuffleHistory = useCallback((playlistId: string, playlistName: string, songCount: number) => {
+    const newHistory: ShuffleHistory = {
+      id: Date.now().toString(),
+      playlistId,
+      playlistName,
+      timestamp: new Date(),
+      songCount,
+    };
+    setShuffleHistory(prev => [newHistory, ...prev.slice(0, 9)]);
+  }, []);
+
   return (
     <PlaylistContext.Provider
       value={{
         playlists,
         allSongs,
+        shuffleHistory,
         createPlaylist,
         deletePlaylist,
         addSongToPlaylist,
         removeSongFromPlaylist,
         getPlaylistById,
+        addShuffleHistory,
       }}
     >
       {children}
