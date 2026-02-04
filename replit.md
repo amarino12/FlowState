@@ -87,6 +87,13 @@ The `smartShuffle` function in `data/mockData.ts`:
 - Uses PlayerContext for state management across the app
 
 ## Recent Changes
+- Made entire app interactive with full playlist management using PlaylistContext
+- All songs are now tappable throughout the app to play in NowPlayingBar
+- Added playlist picker modal in Discover screen for adding songs to specific playlists
+- Connected ProfileScreen to show real user data from AuthContext with dynamic stats
+- Implemented delete playlist functionality with confirmation dialog
+- Updated all screens to use context-based state management for persistence
+- Fixed all color references from mint to purple (#A855F7) throughout components
 - Changed color scheme from mint (#4DFFB8) to purple (#A855F7)
 - Added full authentication system with email/password and social login options
 - Implemented NowPlayingBar component with player controls
