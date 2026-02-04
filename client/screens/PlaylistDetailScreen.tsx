@@ -286,7 +286,7 @@ const styles = StyleSheet.create({
   },
   shuffleTracker: {
     width: "100%",
-    backgroundColor: Colors.dark.backgroundElevated,
+    backgroundColor: Colors.dark.backgroundSecondary,
     borderRadius: BorderRadius.md,
     padding: Spacing.md,
     marginBottom: Spacing.lg,
