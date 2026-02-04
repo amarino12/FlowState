@@ -10,6 +10,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { SettingsRow } from "@/components/SettingsRow";
 import { Button } from "@/components/Button";
 import { useTheme } from "@/hooks/useTheme";
+import { useAuth } from "@/contexts/AuthContext";
 import { Spacing, Colors } from "@/constants/theme";
 
 export default function SettingsScreen() {
@@ -17,6 +18,7 @@ export default function SettingsScreen() {
   const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
   const navigation = useNavigation();
+  const { logout } = useAuth();
 
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [spotifyConnected, setSpotifyConnected] = useState(false);
@@ -42,8 +44,8 @@ export default function SettingsScreen() {
         {
           text: "Sign Out",
           style: "destructive",
-          onPress: () => {
-            navigation.goBack();
+          onPress: async () => {
+            await logout();
           },
         },
       ]
