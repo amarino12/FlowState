@@ -6,7 +6,6 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { LinearGradient } from "expo-linear-gradient";
 
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
@@ -136,12 +135,7 @@ export default function PlaylistDetailScreen() {
         </ThemedText>
       </View>
       {songs.length > 0 ? (
-        <LinearGradient
-          colors={['rgba(168, 85, 247, 0.15)', 'rgba(168, 85, 247, 0.05)']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.shuffleTracker}
-        >
+        <View style={styles.shuffleTracker}>
           <View style={styles.shuffleTrackerRow}>
             <View style={styles.shuffleTrackerIcon}>
               <Feather name="repeat" size={20} color={Colors.dark.primary} />
@@ -163,10 +157,7 @@ export default function PlaylistDetailScreen() {
           {totalPossibleShuffles !== Infinity ? (
             <View style={styles.progressBarContainer}>
               <View style={styles.progressBar}>
-                <LinearGradient
-                  colors={[Colors.dark.primary, '#C084FC']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
+                <View
                   style={[
                     styles.progressFill,
                     { width: `${Math.max(Math.min((shuffleCount / totalPossibleShuffles) * 100, 100), shuffleCount > 0 ? 3 : 0)}%` }
@@ -187,7 +178,7 @@ export default function PlaylistDetailScreen() {
               </ThemedText>
             </View>
           )}
-        </LinearGradient>
+        </View>
       ) : null}
       <Button onPress={handleShuffle} style={styles.shuffleButton} disabled={songs.length === 0}>
         <View style={styles.shuffleButtonContent}>
@@ -323,6 +314,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
     borderWidth: 1,
     borderColor: 'rgba(168, 85, 247, 0.3)',
+    backgroundColor: 'rgba(168, 85, 247, 0.08)',
   },
   shuffleTrackerRow: {
     flexDirection: "row",
@@ -374,6 +366,7 @@ const styles = StyleSheet.create({
   progressFill: {
     height: "100%",
     borderRadius: 3,
+    backgroundColor: Colors.dark.primary,
   },
   progressPercent: {
     width: 45,
