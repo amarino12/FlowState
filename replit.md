@@ -80,11 +80,21 @@ The `smartShuffle` function in `data/mockData.ts`:
   - GET /api/auth/me - Get current user session
 - **Storage**: Tokens stored in AsyncStorage, backend uses in-memory storage (MemStorage)
 
-## Now Playing Bar
-- Persistent music player bar positioned above the tab bar
+## Now Playing Bar & Full-Screen Player
+- Persistent mini player bar positioned above the tab bar
 - Shows current song info (title, artist, album art)
-- Play/pause and skip controls
+- Play/pause and skip controls on mini bar
+- Tapping song info expands to full-screen player
+- Full-screen player features:
+  - Large album artwork with purple glow effect
+  - Song title, artist, and album info
+  - Progress bar with time display (visual only)
+  - Large play/pause and skip controls
+  - Extra controls: shuffle, repeat, like, queue
+  - Queue position indicator ("Playing X of Y songs")
+  - Swipe/tap chevron-down to dismiss back to mini bar
 - Uses PlayerContext for state management across the app
+- NowPlayingScreen added to RootStackNavigator with fullScreenModal presentation
 
 ## Recent Changes
 - Shuffle history now persists across the app - shuffling any playlist or all songs adds an entry to Recent Shuffles on Home screen

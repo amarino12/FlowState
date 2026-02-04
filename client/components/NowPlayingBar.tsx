@@ -3,11 +3,14 @@ import { View, StyleSheet, Pressable, Image, Platform } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from 'react-native-reanimated';
+import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { ThemedText } from '@/components/ThemedText';
 import { usePlayer } from '@/contexts/PlayerContext';
 import { Colors, Spacing, BorderRadius } from '@/constants/theme';
+import { RootStackParamList } from '@/navigation/RootStackNavigator';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -15,13 +18,23 @@ interface NowPlayingBarProps {
   bottomOffset?: number;
 }
 
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+
 export default function NowPlayingBar({ bottomOffset = 0 }: NowPlayingBarProps) {
+  const navigation = useNavigation<NavigationProp>();
   const { playerState, pause, resume, skipNext, skipPrevious } = usePlayer();
   const { currentSong, isPlaying } = playerState;
 
   if (!currentSong) {
     return null;
   }
+
+  const handleOpenFullScreen = () => {
+    if (Platform.OS !== 'web') {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+    navigation.navigate('NowPlaying');
+  };
 
   const handlePlayPause = () => {
     if (Platform.OS !== 'web') {
@@ -50,7 +63,7 @@ export default function NowPlayingBar({ bottomOffset = 0 }: NowPlayingBarProps) 
 
   const content = (
     <View style={styles.content}>
-      <View style={styles.songInfo}>
+      <Pressable onPress={handleOpenFullScreen} style={styles.songInfo} testID="button-open-fullscreen">
         {currentSong.artworkUrl ? (
           <Image source={{ uri: currentSong.artworkUrl }} style={styles.artwork} />
         ) : (
@@ -66,7 +79,7 @@ export default function NowPlayingBar({ bottomOffset = 0 }: NowPlayingBarProps) 
             {currentSong.artist}
           </ThemedText>
         </View>
-      </View>
+      </Pressable>
 
       <View style={styles.controls}>
         <Pressable onPress={handleSkipPrevious} style={styles.controlButton} testID="button-skip-previous">
