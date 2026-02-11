@@ -21,6 +21,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { PlayerProvider } from "@/contexts/PlayerContext";
 import { PlaylistProvider } from "@/contexts/PlaylistContext";
+import { AppleMusicProvider } from "@/contexts/AppleMusicContext";
 import { Colors } from "@/constants/theme";
 
 SplashScreen.preventAutoHideAsync();
@@ -63,6 +64,7 @@ export default function App() {
           <GestureHandlerRootView style={styles.root}>
             <KeyboardProvider>
               <AuthProvider>
+                <AppleMusicProvider>
                 <PlaylistProvider>
                 <PlayerProvider>
                   <NavigationContainer
@@ -101,6 +103,7 @@ export default function App() {
                   <StatusBar style="light" />
                 </PlayerProvider>
                 </PlaylistProvider>
+                </AppleMusicProvider>
               </AuthProvider>
             </KeyboardProvider>
           </GestureHandlerRootView>
