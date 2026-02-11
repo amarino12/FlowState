@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { StyleSheet, View, ScrollView, Alert } from "react-native";
+import React, { useState, useEffect } from "react";
+import { StyleSheet, View, ScrollView, Alert, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useNavigation } from "@react-navigation/native";
@@ -10,9 +10,9 @@ import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
 import { SettingsRow } from "@/components/SettingsRow";
-import { Button } from "@/components/Button";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAppleMusic } from "@/contexts/AppleMusicContext";
 import { Spacing, Colors } from "@/constants/theme";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -23,23 +23,72 @@ export default function SettingsScreen() {
   const { theme } = useTheme();
   const navigation = useNavigation<NavigationProp>();
   const { logout } = useAuth();
+  const appleMusic = useAppleMusic();
 
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
-  const [spotifyConnected, setSpotifyConnected] = useState(false);
-  const [appleMusicConnected, setAppleMusicConnected] = useState(false);
 
-  const handleConnectSpotify = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setSpotifyConnected(!spotifyConnected);
+  useEffect(() => {
+    appleMusic.checkStatus();
+  }, []);
+
+  const handleConnectAppleMusic = async () => {
+    if (Platform.OS !== "web") {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+
+    if (appleMusic.state.isConnected) {
+      Alert.alert(
+        "Disconnect Apple Music",
+        "This will remove your Apple Music connection. Your local playlists will not be affected.",
+        [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: "Disconnect",
+            style: "destructive",
+            onPress: async () => {
+              await appleMusic.disconnect();
+            },
+          },
+        ]
+      );
+      return;
+    }
+
+    if (!appleMusic.state.isConfigured) {
+      Alert.alert(
+        "Apple Music Not Configured",
+        "Apple Music integration requires MusicKit credentials to be set up on the server. You'll need an Apple Developer account with a MusicKit key.\n\nRequired credentials:\n- Team ID\n- Key ID\n- MusicKit Private Key",
+        [{ text: "OK" }]
+      );
+      return;
+    }
+
+    const devToken = await appleMusic.getDeveloperToken();
+    if (devToken) {
+      Alert.alert(
+        "Apple Music Ready",
+        "The server is configured for Apple Music. On a real device, MusicKit JS will prompt you to authorize. For now, the integration is ready to accept your Music User Token.",
+        [{ text: "OK" }]
+      );
+    }
   };
 
-  const handleConnectAppleMusic = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setAppleMusicConnected(!appleMusicConnected);
+  const getAppleMusicDescription = () => {
+    if (appleMusic.state.isConnected) return "Connected";
+    if (appleMusic.state.isConfigured) return "Tap to connect";
+    return "Credentials needed";
+  };
+
+  const getAppleMusicValue = () => {
+    if (appleMusic.state.isConnected) return "Connected";
+    if (appleMusic.state.isConfigured) return "Ready";
+    return "Not configured";
   };
 
   const handleLogout = () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    if (Platform.OS !== "web") {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    }
     Alert.alert(
       "Sign Out",
       "Are you sure you want to sign out?",
@@ -83,24 +132,23 @@ export default function SettingsScreen() {
         </View>
 
         <ThemedText type="caption" secondary style={styles.sectionLabel}>
-          CONNECTED SERVICES
+          MUSIC SERVICES
         </ThemedText>
         <View style={styles.section}>
           <SettingsRow
-            icon="music"
-            label="Spotify"
-            description={spotifyConnected ? "Connected" : "Tap to connect"}
-            onPress={handleConnectSpotify}
-            value={spotifyConnected ? "Connected" : ""}
-          />
-          <View style={styles.rowSeparator} />
-          <SettingsRow
             icon="headphones"
             label="Apple Music"
-            description={appleMusicConnected ? "Connected" : "Tap to connect"}
+            description={getAppleMusicDescription()}
             onPress={handleConnectAppleMusic}
-            value={appleMusicConnected ? "Connected" : ""}
+            value={getAppleMusicValue()}
           />
+          {!appleMusic.state.isConfigured ? (
+            <View style={styles.configNote}>
+              <ThemedText type="caption" secondary>
+                To enable Apple Music, add your MusicKit credentials (Team ID, Key ID, Private Key) to the server environment.
+              </ThemedText>
+            </View>
+          ) : null}
         </View>
 
         <ThemedText type="caption" secondary style={styles.sectionLabel}>
@@ -150,6 +198,15 @@ const styles = StyleSheet.create({
   },
   section: {
     marginBottom: Spacing.xl,
+  },
+  configNote: {
+    marginTop: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    backgroundColor: 'rgba(168, 85, 247, 0.08)',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(168, 85, 247, 0.2)',
   },
   rowSeparator: {
     height: Spacing.sm,

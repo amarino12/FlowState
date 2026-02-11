@@ -44,8 +44,14 @@ client/
 │   ├── ProfileScreen.tsx
 │   ├── PlaylistDetailScreen.tsx
 │   ├── ShuffleResultScreen.tsx
+│   ├── NowPlayingScreen.tsx
 │   ├── SettingsScreen.tsx
 │   └── CreatePlaylistScreen.tsx
+├── contexts/                 # React Contexts
+│   ├── AuthContext.tsx
+│   ├── PlayerContext.tsx
+│   ├── PlaylistContext.tsx
+│   └── AppleMusicContext.tsx
 ├── navigation/               # Navigation structure
 │   ├── RootStackNavigator.tsx
 │   ├── MainTabNavigator.tsx
@@ -57,6 +63,7 @@ client/
 server/
 ├── index.ts                  # Express server entry
 ├── routes.ts                 # API routes
+├── apple-music.ts            # Apple MusicKit service
 └── storage.ts                # Data storage
 ```
 
@@ -96,7 +103,33 @@ The `smartShuffle` function in `data/mockData.ts`:
 - Uses PlayerContext for state management across the app
 - NowPlayingScreen added to RootStackNavigator with fullScreenModal presentation
 
+## Apple MusicKit Integration
+- **Status**: Prepared and ready for credentials
+- **Backend Service** (`server/apple-music.ts`):
+  - JWT developer token generation using ES256 algorithm
+  - Fetch user playlists, playlist tracks, and library songs
+  - Search Apple Music catalog
+  - All functions map Apple Music API responses to FlowState's Song/Playlist types
+- **API Endpoints**:
+  - GET /api/apple-music/status - Check if MusicKit credentials are configured
+  - GET /api/apple-music/developer-token - Get a developer token for MusicKit JS
+  - POST /api/apple-music/playlists - Fetch user's library playlists
+  - POST /api/apple-music/playlist-tracks - Fetch tracks for a specific playlist
+  - POST /api/apple-music/library-songs - Fetch user's library songs
+  - GET /api/apple-music/search - Search Apple Music catalog
+- **Frontend Context** (`client/contexts/AppleMusicContext.tsx`):
+  - Manages connection state, developer token, and music user token
+  - Stores music user token in AsyncStorage for persistence
+  - Provides methods: checkStatus, connect, disconnect, fetchPlaylists, fetchPlaylistTracks, fetchLibrarySongs, searchSongs
+- **Required Environment Variables** (secrets):
+  - APPLE_MUSIC_TEAM_ID - Apple Developer Team ID
+  - APPLE_MUSIC_KEY_ID - MusicKit Key ID
+  - APPLE_MUSIC_PRIVATE_KEY - MusicKit Private Key (ES256)
+- **Settings Screen**: Shows Apple Music connection status and configuration guidance
+- **Data Mapping**: PlaylistContext has importAppleMusicPlaylists and importAppleMusicSongs methods to merge Apple Music data with local data
+
 ## Recent Changes
+- Added Apple MusicKit integration (backend service, API endpoints, frontend context, Settings UI)
 - Shuffle history now persists across the app - shuffling any playlist or all songs adds an entry to Recent Shuffles on Home screen
 - Made entire app interactive with full playlist management using PlaylistContext
 - All songs are now tappable throughout the app to play in NowPlayingBar

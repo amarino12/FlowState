@@ -14,13 +14,15 @@ interface PlaylistContextType {
   getPlaylistById: (playlistId: string) => Playlist | undefined;
   addShuffleHistory: (playlistId: string, playlistName: string, songCount: number) => void;
   getShuffleCount: (playlistId: string) => number;
+  importAppleMusicPlaylists: (playlists: Playlist[]) => void;
+  importAppleMusicSongs: (songs: Song[]) => void;
 }
 
 const PlaylistContext = createContext<PlaylistContextType | undefined>(undefined);
 
 export function PlaylistProvider({ children }: { children: ReactNode }) {
   const [playlists, setPlaylists] = useState<Playlist[]>(mockPlaylists);
-  const [allSongs] = useState<Song[]>(mockSongs);
+  const [allSongs, setAllSongs] = useState<Song[]>(mockSongs);
   const [shuffleHistory, setShuffleHistory] = useState<ShuffleHistory[]>([]);
   const [shuffleCounts, setShuffleCounts] = useState<Record<string, number>>({});
 
@@ -84,6 +86,22 @@ export function PlaylistProvider({ children }: { children: ReactNode }) {
     return shuffleCounts[playlistId] || 0;
   }, [shuffleCounts]);
 
+  const importAppleMusicPlaylists = useCallback((imported: Playlist[]) => {
+    setPlaylists(prev => {
+      const existingIds = new Set(prev.map(p => p.id));
+      const newPlaylists = imported.filter(p => !existingIds.has(p.id));
+      return [...prev, ...newPlaylists];
+    });
+  }, []);
+
+  const importAppleMusicSongs = useCallback((imported: Song[]) => {
+    setAllSongs(prev => {
+      const existingIds = new Set(prev.map(s => s.id));
+      const newSongs = imported.filter(s => !existingIds.has(s.id));
+      return [...prev, ...newSongs];
+    });
+  }, []);
+
   return (
     <PlaylistContext.Provider
       value={{
@@ -98,6 +116,8 @@ export function PlaylistProvider({ children }: { children: ReactNode }) {
         getPlaylistById,
         addShuffleHistory,
         getShuffleCount,
+        importAppleMusicPlaylists,
+        importAppleMusicSongs,
       }}
     >
       {children}

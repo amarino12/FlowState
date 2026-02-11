@@ -101,8 +101,8 @@ export default function App() {
                     <AppContent />
                   </NavigationContainer>
                   <StatusBar style="light" />
-                </PlayerProvider>
-                </PlaylistProvider>
+                  </PlayerProvider>
+                  </PlaylistProvider>
                 </AppleMusicProvider>
               </AuthProvider>
             </KeyboardProvider>
