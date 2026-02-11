@@ -34,7 +34,14 @@ function setupCors(app: express.Application) {
       origin?.startsWith("http://localhost:") ||
       origin?.startsWith("http://127.0.0.1:");
 
-    if (origin && (origins.has(origin) || isLocalhost)) {
+    // Allow any port on the same Replit dev domain (e.g., :8081 for Expo web)
+    const devDomain = process.env.REPLIT_DEV_DOMAIN;
+    const isReplitPort =
+      devDomain && origin
+        ? origin.startsWith(`https://${devDomain}`)
+        : false;
+
+    if (origin && (origins.has(origin) || isLocalhost || isReplitPort)) {
       res.header("Access-Control-Allow-Origin", origin);
       res.header(
         "Access-Control-Allow-Methods",
