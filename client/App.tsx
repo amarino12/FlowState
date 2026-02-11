@@ -22,6 +22,7 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { PlayerProvider } from "@/contexts/PlayerContext";
 import { PlaylistProvider } from "@/contexts/PlaylistContext";
 import { AppleMusicProvider } from "@/contexts/AppleMusicContext";
+import { SpotifyProvider } from "@/contexts/SpotifyContext";
 import { Colors } from "@/constants/theme";
 
 SplashScreen.preventAutoHideAsync();
@@ -64,6 +65,7 @@ export default function App() {
           <GestureHandlerRootView style={styles.root}>
             <KeyboardProvider>
               <AuthProvider>
+                <SpotifyProvider>
                 <AppleMusicProvider>
                 <PlaylistProvider>
                 <PlayerProvider>
@@ -104,6 +106,7 @@ export default function App() {
                   </PlayerProvider>
                   </PlaylistProvider>
                 </AppleMusicProvider>
+                </SpotifyProvider>
               </AuthProvider>
             </KeyboardProvider>
           </GestureHandlerRootView>

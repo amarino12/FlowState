@@ -13,6 +13,7 @@ import { SettingsRow } from "@/components/SettingsRow";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAppleMusic } from "@/contexts/AppleMusicContext";
+import { useSpotify } from "@/contexts/SpotifyContext";
 import { Spacing, Colors } from "@/constants/theme";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -24,11 +25,13 @@ export default function SettingsScreen() {
   const navigation = useNavigation<NavigationProp>();
   const { logout } = useAuth();
   const appleMusic = useAppleMusic();
+  const spotify = useSpotify();
 
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
 
   useEffect(() => {
     appleMusic.checkStatus();
+    spotify.checkStatus();
   }, []);
 
   const handleConnectAppleMusic = async () => {
@@ -82,6 +85,57 @@ export default function SettingsScreen() {
   const getAppleMusicValue = () => {
     if (appleMusic.state.isConnected) return "Connected";
     if (appleMusic.state.isConfigured) return "Ready";
+    return "Not configured";
+  };
+
+  const handleConnectSpotify = async () => {
+    if (Platform.OS !== "web") {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+
+    if (spotify.state.isConnected) {
+      Alert.alert(
+        "Disconnect Spotify",
+        "This will remove your Spotify connection. Your local playlists will not be affected.",
+        [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: "Disconnect",
+            style: "destructive",
+            onPress: async () => {
+              await spotify.disconnect();
+            },
+          },
+        ]
+      );
+      return;
+    }
+
+    if (!spotify.state.isConfigured) {
+      Alert.alert(
+        "Spotify Not Configured",
+        "Spotify integration requires a Spotify Developer app to be set up. You'll need a Spotify Developer account with Client ID and Client Secret.\n\nRequired credentials:\n- Client ID\n- Client Secret",
+        [{ text: "OK" }]
+      );
+      return;
+    }
+
+    Alert.alert(
+      "Spotify Ready",
+      "The server is configured for Spotify. On a real device, you'll be redirected to Spotify to authorize FlowState to access your playlists and library.",
+      [{ text: "OK" }]
+    );
+  };
+
+  const getSpotifyDescription = () => {
+    if (spotify.state.isConnected) return "Connected";
+    if (spotify.state.isConfigured) return "Tap to connect";
+    return "Credentials needed";
+  };
+
+  const getSpotifyValue = () => {
+    if (spotify.state.isConnected) return "Connected";
+    if (spotify.state.isConfigured) return "Ready";
     return "Not configured";
   };
 
@@ -146,6 +200,21 @@ export default function SettingsScreen() {
             <View style={styles.configNote}>
               <ThemedText type="caption" secondary>
                 To enable Apple Music, add your MusicKit credentials (Team ID, Key ID, Private Key) to the server environment.
+              </ThemedText>
+            </View>
+          ) : null}
+          <View style={styles.rowSeparator} />
+          <SettingsRow
+            icon="music"
+            label="Spotify"
+            description={getSpotifyDescription()}
+            onPress={handleConnectSpotify}
+            value={getSpotifyValue()}
+          />
+          {!spotify.state.isConfigured ? (
+            <View style={styles.configNote}>
+              <ThemedText type="caption" secondary>
+                To enable Spotify, add your Spotify Developer credentials (Client ID, Client Secret) to the server environment.
               </ThemedText>
             </View>
           ) : null}
