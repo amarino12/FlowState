@@ -1,5 +1,8 @@
 import React from "react";
+import { Platform } from "react-native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { HeaderButton } from "@react-navigation/elements";
+import { Feather } from "@expo/vector-icons";
 
 import MainTabNavigator from "@/navigation/MainTabNavigator";
 import PlaylistDetailScreen from "@/screens/PlaylistDetailScreen";
@@ -59,10 +62,15 @@ export default function RootStackNavigator() {
           <Stack.Screen
             name="PlaylistDetail"
             component={PlaylistDetailScreen}
-            options={{
+            options={({ navigation }) => ({
               headerTitle: "Playlist",
               headerTransparent: false,
-            }}
+              headerLeft: () => (
+                <HeaderButton onPress={() => navigation.goBack()}>
+                  <Feather name="chevron-left" size={24} color={Colors.dark.text} />
+                </HeaderButton>
+              ),
+            })}
           />
           <Stack.Screen
             name="ShuffleResult"
@@ -76,11 +84,16 @@ export default function RootStackNavigator() {
           <Stack.Screen
             name="Settings"
             component={SettingsScreen}
-            options={{
+            options={({ navigation }) => ({
               headerTitle: "Settings",
               headerTransparent: true,
               presentation: "modal",
-            }}
+              headerLeft: () => (
+                <HeaderButton onPress={() => navigation.goBack()}>
+                  <Feather name="chevron-left" size={24} color={Colors.dark.text} />
+                </HeaderButton>
+              ),
+            })}
           />
           <Stack.Screen
             name="CreatePlaylist"
