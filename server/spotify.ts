@@ -1,0 +1,285 @@
+interface SpotifyConfig {
+  clientId: string;
+  clientSecret: string;
+}
+
+interface SpotifyTokenResponse {
+  access_token: string;
+  token_type: string;
+  scope: string;
+  expires_in: number;
+  refresh_token?: string;
+}
+
+interface SpotifyTrack {
+  id: string;
+  name: string;
+  artists: { id: string; name: string }[];
+  album: {
+    id: string;
+    name: string;
+    images: { url: string; width: number; height: number }[];
+  };
+  duration_ms: number;
+  preview_url: string | null;
+  uri: string;
+}
+
+interface SpotifyPlaylist {
+  id: string;
+  name: string;
+  description: string | null;
+  images: { url: string; width: number; height: number }[];
+  tracks: { total: number };
+  owner: { display_name: string };
+}
+
+function getConfig(): SpotifyConfig | null {
+  const clientId = process.env.SPOTIFY_CLIENT_ID;
+  const clientSecret = process.env.SPOTIFY_CLIENT_SECRET;
+
+  if (!clientId || !clientSecret) {
+    return null;
+  }
+
+  return { clientId, clientSecret };
+}
+
+export function isSpotifyConfigured(): boolean {
+  return getConfig() !== null;
+}
+
+export function getSpotifyClientId(): string | null {
+  const config = getConfig();
+  return config?.clientId || null;
+}
+
+export function getSpotifyAuthUrl(redirectUri: string, state: string): string | null {
+  const config = getConfig();
+  if (!config) return null;
+
+  const scopes = [
+    "user-read-private",
+    "user-read-email",
+    "playlist-read-private",
+    "playlist-read-collaborative",
+    "user-library-read",
+  ].join(" ");
+
+  const params = new URLSearchParams({
+    response_type: "code",
+    client_id: config.clientId,
+    scope: scopes,
+    redirect_uri: redirectUri,
+    state,
+  });
+
+  return `https://accounts.spotify.com/authorize?${params.toString()}`;
+}
+
+export async function exchangeCodeForToken(
+  code: string,
+  redirectUri: string
+): Promise<SpotifyTokenResponse | null> {
+  const config = getConfig();
+  if (!config) return null;
+
+  const credentials = Buffer.from(
+    `${config.clientId}:${config.clientSecret}`
+  ).toString("base64");
+
+  const response = await fetch("https://accounts.spotify.com/api/token", {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${credentials}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: new URLSearchParams({
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: redirectUri,
+    }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Spotify token error: ${response.status} - ${errorText}`);
+  }
+
+  return response.json();
+}
+
+export async function refreshAccessToken(
+  refreshToken: string
+): Promise<SpotifyTokenResponse | null> {
+  const config = getConfig();
+  if (!config) return null;
+
+  const credentials = Buffer.from(
+    `${config.clientId}:${config.clientSecret}`
+  ).toString("base64");
+
+  const response = await fetch("https://accounts.spotify.com/api/token", {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${credentials}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: new URLSearchParams({
+      grant_type: "refresh_token",
+      refresh_token: refreshToken,
+    }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Spotify refresh error: ${response.status} - ${errorText}`);
+  }
+
+  return response.json();
+}
+
+function getAlbumArt(
+  images: { url: string; width: number; height: number }[]
+): string | undefined {
+  if (!images || images.length === 0) return undefined;
+  const medium = images.find((img) => img.width === 300);
+  return medium?.url || images[0]?.url;
+}
+
+export async function fetchUserPlaylists(
+  accessToken: string,
+  limit: number = 50,
+  offset: number = 0
+): Promise<any[]> {
+  const response = await fetch(
+    `https://api.spotify.com/v1/me/playlists?limit=${limit}&offset=${offset}`,
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }
+  );
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Spotify API error: ${response.status} - ${errorText}`);
+  }
+
+  const data = await response.json();
+  const playlists: SpotifyPlaylist[] = data.items || [];
+
+  return playlists.map((p) => ({
+    id: `sp_${p.id}`,
+    name: p.name,
+    description: p.description || "",
+    artworkUrl: getAlbumArt(p.images),
+    songCount: p.tracks.total,
+    source: "spotify",
+    sourceId: p.id,
+  }));
+}
+
+export async function fetchPlaylistTracks(
+  accessToken: string,
+  playlistId: string,
+  limit: number = 100,
+  offset: number = 0
+): Promise<any[]> {
+  const response = await fetch(
+    `https://api.spotify.com/v1/playlists/${playlistId}/tracks?limit=${limit}&offset=${offset}`,
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }
+  );
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Spotify API error: ${response.status} - ${errorText}`);
+  }
+
+  const data = await response.json();
+  const items = data.items || [];
+
+  return items
+    .filter((item: any) => item.track && !item.is_local)
+    .map((item: any) => {
+      const t: SpotifyTrack = item.track;
+      return {
+        id: `sp_${t.id}`,
+        title: t.name,
+        artist: t.artists.map((a) => a.name).join(", "),
+        album: t.album.name,
+        duration: Math.floor(t.duration_ms / 1000),
+        artworkUrl: getAlbumArt(t.album.images),
+        source: "spotify",
+        sourceId: t.id,
+      };
+    });
+}
+
+export async function fetchUserSavedTracks(
+  accessToken: string,
+  limit: number = 50,
+  offset: number = 0
+): Promise<any[]> {
+  const response = await fetch(
+    `https://api.spotify.com/v1/me/tracks?limit=${limit}&offset=${offset}`,
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }
+  );
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Spotify API error: ${response.status} - ${errorText}`);
+  }
+
+  const data = await response.json();
+  const items = data.items || [];
+
+  return items.map((item: any) => {
+    const t: SpotifyTrack = item.track;
+    return {
+      id: `sp_${t.id}`,
+      title: t.name,
+      artist: t.artists.map((a) => a.name).join(", "),
+      album: t.album.name,
+      duration: Math.floor(t.duration_ms / 1000),
+      artworkUrl: getAlbumArt(t.album.images),
+      source: "spotify",
+      sourceId: t.id,
+    };
+  });
+}
+
+export async function searchTracks(
+  accessToken: string,
+  query: string,
+  limit: number = 25
+): Promise<any[]> {
+  const encoded = encodeURIComponent(query);
+  const response = await fetch(
+    `https://api.spotify.com/v1/search?q=${encoded}&type=track&limit=${limit}`,
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }
+  );
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Spotify API error: ${response.status} - ${errorText}`);
+  }
+
+  const data = await response.json();
+  const tracks: SpotifyTrack[] = data.tracks?.items || [];
+
+  return tracks.map((t) => ({
+    id: `sp_search_${t.id}`,
+    title: t.name,
+    artist: t.artists.map((a) => a.name).join(", "),
+    album: t.album.name,
+    duration: Math.floor(t.duration_ms / 1000),
+    artworkUrl: getAlbumArt(t.album.images),
+    source: "spotify_catalog",
+    sourceId: t.id,
+  }));
+}

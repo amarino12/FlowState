@@ -6,11 +6,22 @@ import { storage } from "./storage";
 import {
   isAppleMusicConfigured,
   generateDeveloperToken,
-  fetchUserPlaylists,
-  fetchPlaylistTracks,
+  fetchUserPlaylists as fetchApplePlaylists,
+  fetchPlaylistTracks as fetchAppleTracks,
   fetchUserLibrarySongs,
   searchCatalog,
 } from "./apple-music";
+import {
+  isSpotifyConfigured,
+  getSpotifyClientId,
+  getSpotifyAuthUrl,
+  exchangeCodeForToken,
+  refreshAccessToken,
+  fetchUserPlaylists as fetchSpotifyPlaylists,
+  fetchPlaylistTracks as fetchSpotifyTracks,
+  fetchUserSavedTracks,
+  searchTracks as searchSpotifyTracks,
+} from "./spotify";
 
 const JWT_SECRET = process.env.SESSION_SECRET || "flowstate-secret-key";
 
@@ -196,7 +207,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(503).json({ message: "Apple Music not configured" });
       }
 
-      const playlists = await fetchUserPlaylists(developerToken, musicUserToken);
+      const playlists = await fetchApplePlaylists(developerToken, musicUserToken);
       res.json({ playlists });
     } catch (error: any) {
       console.error("Apple Music playlists error:", error);
@@ -216,7 +227,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(503).json({ message: "Apple Music not configured" });
       }
 
-      const tracks = await fetchPlaylistTracks(developerToken, musicUserToken, playlistId);
+      const tracks = await fetchAppleTracks(developerToken, musicUserToken, playlistId);
       res.json({ tracks });
     } catch (error: any) {
       console.error("Apple Music tracks error:", error);
@@ -270,6 +281,130 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ results });
     } catch (error: any) {
       console.error("Apple Music search error:", error);
+      res.status(500).json({ message: error.message || "Search failed" });
+    }
+  });
+
+  // Spotify routes
+  app.get("/api/spotify/status", (req, res) => {
+    res.json({
+      configured: isSpotifyConfigured(),
+      clientId: getSpotifyClientId(),
+    });
+  });
+
+  app.get("/api/spotify/auth-url", (req, res) => {
+    const { redirectUri, state } = req.query;
+    if (!redirectUri) {
+      return res.status(400).json({ message: "Missing redirectUri" });
+    }
+
+    const url = getSpotifyAuthUrl(redirectUri as string, (state as string) || "");
+    if (!url) {
+      return res.status(503).json({ message: "Spotify is not configured" });
+    }
+
+    res.json({ url });
+  });
+
+  app.post("/api/spotify/token", async (req, res) => {
+    try {
+      const { code, redirectUri } = req.body;
+      if (!code || !redirectUri) {
+        return res.status(400).json({ message: "Missing code or redirectUri" });
+      }
+
+      const tokenData = await exchangeCodeForToken(code, redirectUri);
+      if (!tokenData) {
+        return res.status(503).json({ message: "Spotify not configured" });
+      }
+
+      res.json(tokenData);
+    } catch (error: any) {
+      console.error("Spotify token exchange error:", error);
+      res.status(500).json({ message: error.message || "Token exchange failed" });
+    }
+  });
+
+  app.post("/api/spotify/refresh", async (req, res) => {
+    try {
+      const { refreshToken } = req.body;
+      if (!refreshToken) {
+        return res.status(400).json({ message: "Missing refreshToken" });
+      }
+
+      const tokenData = await refreshAccessToken(refreshToken);
+      if (!tokenData) {
+        return res.status(503).json({ message: "Spotify not configured" });
+      }
+
+      res.json(tokenData);
+    } catch (error: any) {
+      console.error("Spotify refresh error:", error);
+      res.status(500).json({ message: error.message || "Token refresh failed" });
+    }
+  });
+
+  app.post("/api/spotify/playlists", async (req, res) => {
+    try {
+      const { accessToken, limit, offset } = req.body;
+      if (!accessToken) {
+        return res.status(400).json({ message: "Missing accessToken" });
+      }
+
+      const playlists = await fetchSpotifyPlaylists(accessToken, limit || 50, offset || 0);
+      res.json({ playlists });
+    } catch (error: any) {
+      console.error("Spotify playlists error:", error);
+      res.status(500).json({ message: error.message || "Failed to fetch playlists" });
+    }
+  });
+
+  app.post("/api/spotify/playlist-tracks", async (req, res) => {
+    try {
+      const { accessToken, playlistId, limit, offset } = req.body;
+      if (!accessToken || !playlistId) {
+        return res.status(400).json({ message: "Missing accessToken or playlistId" });
+      }
+
+      const tracks = await fetchSpotifyTracks(accessToken, playlistId, limit || 100, offset || 0);
+      res.json({ tracks });
+    } catch (error: any) {
+      console.error("Spotify tracks error:", error);
+      res.status(500).json({ message: error.message || "Failed to fetch tracks" });
+    }
+  });
+
+  app.post("/api/spotify/saved-tracks", async (req, res) => {
+    try {
+      const { accessToken, limit, offset } = req.body;
+      if (!accessToken) {
+        return res.status(400).json({ message: "Missing accessToken" });
+      }
+
+      const tracks = await fetchUserSavedTracks(accessToken, limit || 50, offset || 0);
+      res.json({ tracks });
+    } catch (error: any) {
+      console.error("Spotify saved tracks error:", error);
+      res.status(500).json({ message: error.message || "Failed to fetch saved tracks" });
+    }
+  });
+
+  app.get("/api/spotify/search", async (req, res) => {
+    try {
+      const { q, accessToken, limit } = req.query;
+      if (!q || !accessToken) {
+        return res.status(400).json({ message: "Missing search query or accessToken" });
+      }
+
+      const results = await searchSpotifyTracks(
+        accessToken as string,
+        q as string,
+        Number(limit) || 25
+      );
+      res.json({ results });
+    } catch (error: any) {
+      console.error("Spotify search error:", error);
       res.status(500).json({ message: error.message || "Search failed" });
     }
   });
