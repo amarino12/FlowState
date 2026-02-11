@@ -15,7 +15,6 @@ import { useTheme } from "@/hooks/useTheme";
 import { usePlayer } from "@/contexts/PlayerContext";
 import { usePlaylists } from "@/contexts/PlaylistContext";
 import { Spacing, Colors, BorderRadius } from "@/constants/theme";
-import { mockDiscoverSongs } from "@/data/mockData";
 import { DiscoverSong, Song, Playlist } from "@/types/music";
 
 export default function DiscoverScreen() {
@@ -24,9 +23,19 @@ export default function DiscoverScreen() {
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
   const { play } = usePlayer();
-  const { playlists, addSongToPlaylist } = usePlaylists();
+  const { playlists, addSongToPlaylist, allSongs } = usePlaylists();
 
-  const [songs, setSongs] = useState<DiscoverSong[]>(mockDiscoverSongs);
+  const buildRecommendations = useCallback((): DiscoverSong[] => {
+    if (allSongs.length === 0) return [];
+    const artists = [...new Set(allSongs.map(s => s.artist))];
+    const shuffled = [...allSongs].sort(() => Math.random() - 0.5);
+    return shuffled.slice(0, Math.min(6, shuffled.length)).map(s => ({
+      ...s,
+      matchReason: `From your library`,
+    }));
+  }, [allSongs]);
+
+  const [songs, setSongs] = useState<DiscoverSong[]>(() => buildRecommendations());
   const [refreshing, setRefreshing] = useState(false);
   const [addedSongs, setAddedSongs] = useState<Set<string>>(new Set());
   const [selectedSong, setSelectedSong] = useState<DiscoverSong | null>(null);
@@ -35,11 +44,10 @@ export default function DiscoverScreen() {
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     setTimeout(() => {
-      const shuffled = [...mockDiscoverSongs].sort(() => Math.random() - 0.5);
-      setSongs(shuffled);
+      setSongs(buildRecommendations());
       setRefreshing(false);
-    }, 1000);
-  }, []);
+    }, 500);
+  }, [buildRecommendations]);
 
   const handleSongPress = (song: DiscoverSong) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -78,7 +86,7 @@ export default function DiscoverScreen() {
   const renderHeader = () => (
     <Animated.View entering={FadeIn.duration(400)} style={styles.header}>
       <ThemedText type="body" secondary>
-        Fresh picks based on your listening history
+        Discover songs from your playlists
       </ThemedText>
     </Animated.View>
   );
@@ -86,8 +94,8 @@ export default function DiscoverScreen() {
   const renderEmptyDiscover = () => (
     <EmptyState
       image={require("../../assets/images/empty-discover.png")}
-      title="Building your recommendations"
-      description="Keep shuffling to help us understand your taste"
+      title="No songs yet"
+      description="Add songs to your playlists or connect Spotify to discover new music"
     />
   );
 

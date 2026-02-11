@@ -22,11 +22,20 @@ export default function CreatePlaylistScreen() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
 
-  const handleCreate = () => {
-    if (name.trim()) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      createPlaylist(name.trim(), description.trim() || undefined);
-      navigation.goBack();
+  const [isCreating, setIsCreating] = useState(false);
+
+  const handleCreate = async () => {
+    if (name.trim() && !isCreating) {
+      setIsCreating(true);
+      try {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        await createPlaylist(name.trim(), description.trim() || undefined);
+        navigation.goBack();
+      } catch (error) {
+        console.error('Failed to create playlist:', error);
+      } finally {
+        setIsCreating(false);
+      }
     }
   };
 

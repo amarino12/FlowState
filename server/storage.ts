@@ -1,5 +1,5 @@
-import { type User, type InsertUser, users } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { type User, type InsertUser, users, playlists, songs, playlistSongs, shuffleHistory } from "@shared/schema";
+import { eq, and, inArray } from "drizzle-orm";
 import { db } from "./db";
 
 export interface IStorage {
@@ -8,6 +8,20 @@ export interface IStorage {
   getUserByAppleId(appleUserId: string): Promise<User | undefined>;
   getUserByGoogleId(googleUserId: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+
+  getPlaylistsByUser(userId: string): Promise<any[]>;
+  getPlaylistById(playlistId: string): Promise<any | undefined>;
+  createPlaylist(userId: string, name: string, description?: string): Promise<any>;
+  deletePlaylist(playlistId: string, userId: string): Promise<void>;
+  updatePlaylistLastShuffled(playlistId: string): Promise<void>;
+
+  getSongsByPlaylist(playlistId: string): Promise<any[]>;
+  addSongToPlaylist(playlistId: string, song: { title: string; artist: string; album: string; duration: number; artworkUrl?: string; externalId?: string; source?: string }): Promise<any>;
+  removeSongFromPlaylist(playlistId: string, songId: string): Promise<void>;
+  getOrCreateSong(song: { title: string; artist: string; album: string; duration: number; artworkUrl?: string; externalId?: string; source?: string }): Promise<any>;
+
+  getShuffleHistory(userId: string, limit?: number): Promise<any[]>;
+  addShuffleHistory(userId: string, playlistId: string | null, playlistName: string, songCount: number): Promise<any>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -41,6 +55,141 @@ export class DatabaseStorage implements IStorage {
       googleUserId: insertUser.googleUserId || null,
     }).returning();
     return user;
+  }
+
+  async getPlaylistsByUser(userId: string) {
+    const userPlaylists = await db.select().from(playlists).where(eq(playlists.userId, userId));
+    const result = [];
+    for (const pl of userPlaylists) {
+      const plSongs = await this.getSongsByPlaylist(pl.id);
+      result.push({
+        id: pl.id,
+        name: pl.name,
+        description: pl.description,
+        artworkUrl: pl.artworkUrl,
+        createdAt: pl.createdAt,
+        lastShuffled: pl.lastShuffled,
+        songs: plSongs,
+      });
+    }
+    return result;
+  }
+
+  async getPlaylistById(playlistId: string) {
+    const [pl] = await db.select().from(playlists).where(eq(playlists.id, playlistId));
+    if (!pl) return undefined;
+    const plSongs = await this.getSongsByPlaylist(pl.id);
+    return {
+      id: pl.id,
+      name: pl.name,
+      description: pl.description,
+      artworkUrl: pl.artworkUrl,
+      createdAt: pl.createdAt,
+      lastShuffled: pl.lastShuffled,
+      songs: plSongs,
+    };
+  }
+
+  async createPlaylist(userId: string, name: string, description?: string) {
+    const [pl] = await db.insert(playlists).values({
+      userId,
+      name,
+      description: description || null,
+    }).returning();
+    return {
+      id: pl.id,
+      name: pl.name,
+      description: pl.description,
+      artworkUrl: pl.artworkUrl,
+      createdAt: pl.createdAt,
+      lastShuffled: pl.lastShuffled,
+      songs: [],
+    };
+  }
+
+  async deletePlaylist(playlistId: string, userId: string) {
+    await db.delete(playlists).where(and(eq(playlists.id, playlistId), eq(playlists.userId, userId)));
+  }
+
+  async updatePlaylistLastShuffled(playlistId: string) {
+    await db.update(playlists).set({ lastShuffled: new Date() }).where(eq(playlists.id, playlistId));
+  }
+
+  async getSongsByPlaylist(playlistId: string) {
+    const rows = await db
+      .select({
+        id: songs.id,
+        title: songs.title,
+        artist: songs.artist,
+        album: songs.album,
+        duration: songs.duration,
+        artworkUrl: songs.artworkUrl,
+      })
+      .from(playlistSongs)
+      .innerJoin(songs, eq(playlistSongs.songId, songs.id))
+      .where(eq(playlistSongs.playlistId, playlistId));
+    return rows;
+  }
+
+  async getOrCreateSong(song: { title: string; artist: string; album: string; duration: number; artworkUrl?: string; externalId?: string; source?: string }) {
+    if (song.externalId && song.source) {
+      const [existing] = await db.select().from(songs).where(
+        and(eq(songs.externalId, song.externalId), eq(songs.source, song.source))
+      );
+      if (existing) return existing;
+    }
+
+    const [created] = await db.insert(songs).values({
+      title: song.title,
+      artist: song.artist,
+      album: song.album,
+      duration: song.duration,
+      artworkUrl: song.artworkUrl || null,
+      externalId: song.externalId || null,
+      source: song.source || "local",
+    }).returning();
+    return created;
+  }
+
+  async addSongToPlaylist(playlistId: string, songData: { title: string; artist: string; album: string; duration: number; artworkUrl?: string; externalId?: string; source?: string }) {
+    const song = await this.getOrCreateSong(songData);
+
+    const [existing] = await db.select().from(playlistSongs).where(
+      and(eq(playlistSongs.playlistId, playlistId), eq(playlistSongs.songId, song.id))
+    );
+    if (existing) return song;
+
+    await db.insert(playlistSongs).values({
+      playlistId,
+      songId: song.id,
+    });
+    return song;
+  }
+
+  async removeSongFromPlaylist(playlistId: string, songId: string) {
+    await db.delete(playlistSongs).where(
+      and(eq(playlistSongs.playlistId, playlistId), eq(playlistSongs.songId, songId))
+    );
+  }
+
+  async getShuffleHistory(userId: string, limit = 10) {
+    const rows = await db
+      .select()
+      .from(shuffleHistory)
+      .where(eq(shuffleHistory.userId, userId))
+      .orderBy(shuffleHistory.timestamp)
+      .limit(limit);
+    return rows.reverse();
+  }
+
+  async addShuffleHistory(userId: string, playlistId: string | null, playlistName: string, songCount: number) {
+    const [row] = await db.insert(shuffleHistory).values({
+      userId,
+      playlistId,
+      playlistName,
+      songCount,
+    }).returning();
+    return row;
   }
 }
 

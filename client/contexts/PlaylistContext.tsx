@@ -1,73 +1,231 @@
-import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Playlist, Song, ShuffleHistory } from '@/types/music';
-import { mockPlaylists, mockSongs } from '@/data/mockData';
+import { getApiUrl } from '@/lib/query-client';
+import { useAuth } from '@/contexts/AuthContext';
+
+const AUTH_TOKEN_KEY = 'flowstate_auth_token';
 
 interface PlaylistContextType {
   playlists: Playlist[];
   allSongs: Song[];
   shuffleHistory: ShuffleHistory[];
   shuffleCounts: Record<string, number>;
-  createPlaylist: (name: string, description?: string) => Playlist;
-  deletePlaylist: (playlistId: string) => void;
-  addSongToPlaylist: (playlistId: string, song: Song) => void;
-  removeSongFromPlaylist: (playlistId: string, songId: string) => void;
+  isLoading: boolean;
+  createPlaylist: (name: string, description?: string) => Promise<Playlist>;
+  deletePlaylist: (playlistId: string) => Promise<void>;
+  addSongToPlaylist: (playlistId: string, song: Song) => Promise<void>;
+  removeSongFromPlaylist: (playlistId: string, songId: string) => Promise<void>;
   getPlaylistById: (playlistId: string) => Playlist | undefined;
-  addShuffleHistory: (playlistId: string, playlistName: string, songCount: number) => void;
+  addShuffleHistory: (playlistId: string, playlistName: string, songCount: number) => Promise<void>;
   getShuffleCount: (playlistId: string) => number;
   importAppleMusicPlaylists: (playlists: Playlist[]) => void;
   importAppleMusicSongs: (songs: Song[]) => void;
+  refreshPlaylists: () => Promise<void>;
 }
 
 const PlaylistContext = createContext<PlaylistContextType | undefined>(undefined);
 
+async function getToken(): Promise<string | null> {
+  return AsyncStorage.getItem(AUTH_TOKEN_KEY);
+}
+
+async function authFetch(path: string, options: RequestInit = {}) {
+  const token = await getToken();
+  const headers: Record<string, string> = {
+    ...(options.headers as Record<string, string> || {}),
+  };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  if (options.body) {
+    headers['Content-Type'] = 'application/json';
+  }
+  const url = new URL(path, getApiUrl()).toString();
+  return fetch(url, { ...options, headers });
+}
+
 export function PlaylistProvider({ children }: { children: ReactNode }) {
-  const [playlists, setPlaylists] = useState<Playlist[]>(mockPlaylists);
-  const [allSongs, setAllSongs] = useState<Song[]>(mockSongs);
+  const { user, isGuest, isAuthenticated } = useAuth();
+  const [playlists, setPlaylists] = useState<Playlist[]>([]);
+  const [allSongs, setAllSongs] = useState<Song[]>([]);
   const [shuffleHistory, setShuffleHistory] = useState<ShuffleHistory[]>([]);
   const [shuffleCounts, setShuffleCounts] = useState<Record<string, number>>({});
+  const [isLoading, setIsLoading] = useState(false);
 
-  const createPlaylist = useCallback((name: string, description?: string): Playlist => {
+  const refreshPlaylists = useCallback(async () => {
+    if (isGuest || !isAuthenticated) return;
+    setIsLoading(true);
+    try {
+      const res = await authFetch('/api/playlists');
+      if (res.ok) {
+        const data = await res.json();
+        const mapped: Playlist[] = data.playlists.map((p: any) => ({
+          id: p.id,
+          name: p.name,
+          description: p.description,
+          artworkUrl: p.artworkUrl,
+          songs: (p.songs || []).map((s: any) => ({
+            id: s.id,
+            title: s.title,
+            artist: s.artist,
+            album: s.album,
+            duration: s.duration,
+            artworkUrl: s.artworkUrl,
+          })),
+          createdAt: new Date(p.createdAt),
+          lastShuffled: p.lastShuffled ? new Date(p.lastShuffled) : undefined,
+        }));
+        setPlaylists(mapped);
+        const songs = mapped.flatMap((p: Playlist) => p.songs);
+        const uniqueSongs = Array.from(new Map(songs.map((s: Song) => [s.id, s])).values());
+        setAllSongs(uniqueSongs);
+      }
+    } catch (error) {
+      console.error('Failed to fetch playlists:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [isGuest, isAuthenticated]);
+
+  const refreshHistory = useCallback(async () => {
+    if (isGuest || !isAuthenticated) return;
+    try {
+      const res = await authFetch('/api/shuffle-history');
+      if (res.ok) {
+        const data = await res.json();
+        const mapped: ShuffleHistory[] = data.history.map((h: any) => ({
+          id: h.id,
+          playlistId: h.playlistId || 'all',
+          playlistName: h.playlistName,
+          timestamp: new Date(h.timestamp),
+          songCount: h.songCount,
+        }));
+        setShuffleHistory(mapped);
+        const counts: Record<string, number> = {};
+        mapped.forEach((h: ShuffleHistory) => {
+          counts[h.playlistId] = (counts[h.playlistId] || 0) + 1;
+        });
+        setShuffleCounts(counts);
+      }
+    } catch (error) {
+      console.error('Failed to fetch shuffle history:', error);
+    }
+  }, [isGuest, isAuthenticated]);
+
+  useEffect(() => {
+    if (isAuthenticated && !isGuest) {
+      refreshPlaylists();
+      refreshHistory();
+    } else {
+      setPlaylists([]);
+      setAllSongs([]);
+      setShuffleHistory([]);
+      setShuffleCounts({});
+    }
+  }, [isAuthenticated, isGuest, user?.id]);
+
+  const createPlaylist = useCallback(async (name: string, description?: string): Promise<Playlist> => {
+    if (isGuest) {
+      const newPlaylist: Playlist = {
+        id: Date.now().toString(),
+        name,
+        description,
+        songs: [],
+        createdAt: new Date(),
+      };
+      setPlaylists(prev => [newPlaylist, ...prev]);
+      return newPlaylist;
+    }
+
+    const res = await authFetch('/api/playlists', {
+      method: 'POST',
+      body: JSON.stringify({ name, description }),
+    });
+    if (!res.ok) throw new Error('Failed to create playlist');
+    const data = await res.json();
     const newPlaylist: Playlist = {
-      id: Date.now().toString(),
-      name,
-      description,
+      id: data.playlist.id,
+      name: data.playlist.name,
+      description: data.playlist.description,
       songs: [],
-      createdAt: new Date(),
+      createdAt: new Date(data.playlist.createdAt),
     };
     setPlaylists(prev => [newPlaylist, ...prev]);
     return newPlaylist;
-  }, []);
+  }, [isGuest]);
 
-  const deletePlaylist = useCallback((playlistId: string) => {
+  const deletePlaylist = useCallback(async (playlistId: string) => {
+    if (!isGuest) {
+      const res = await authFetch(`/api/playlists/${playlistId}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Failed to delete playlist');
+    }
     setPlaylists(prev => prev.filter(p => p.id !== playlistId));
-  }, []);
+  }, [isGuest]);
 
-  const addSongToPlaylist = useCallback((playlistId: string, song: Song) => {
+  const addSongToPlaylist = useCallback(async (playlistId: string, song: Song) => {
+    if (!isGuest) {
+      await authFetch(`/api/playlists/${playlistId}/songs`, {
+        method: 'POST',
+        body: JSON.stringify({
+          title: song.title,
+          artist: song.artist,
+          album: song.album,
+          duration: song.duration,
+          artworkUrl: song.artworkUrl,
+        }),
+      });
+    }
+
     setPlaylists(prev => prev.map(playlist => {
       if (playlist.id === playlistId) {
-        const songExists = playlist.songs.some(s => s.id === song.id);
+        const songExists = playlist.songs.some(s =>
+          s.title === song.title && s.artist === song.artist && s.album === song.album
+        );
         if (!songExists) {
           return { ...playlist, songs: [...playlist.songs, song] };
         }
       }
       return playlist;
     }));
-  }, []);
 
-  const removeSongFromPlaylist = useCallback((playlistId: string, songId: string) => {
+    await refreshPlaylists();
+  }, [isGuest, refreshPlaylists]);
+
+  const removeSongFromPlaylist = useCallback(async (playlistId: string, songId: string) => {
+    if (!isGuest) {
+      await authFetch(`/api/playlists/${playlistId}/songs/${songId}`, { method: 'DELETE' });
+    }
     setPlaylists(prev => prev.map(playlist => {
       if (playlist.id === playlistId) {
         return { ...playlist, songs: playlist.songs.filter(s => s.id !== songId) };
       }
       return playlist;
     }));
-  }, []);
+  }, [isGuest]);
 
   const getPlaylistById = useCallback((playlistId: string): Playlist | undefined => {
     return playlists.find(p => p.id === playlistId);
   }, [playlists]);
 
-  const addShuffleHistory = useCallback((playlistId: string, playlistName: string, songCount: number) => {
+  const addShuffleHistory = useCallback(async (playlistId: string, playlistName: string, songCount: number) => {
+    if (!isGuest) {
+      try {
+        await authFetch('/api/shuffle-history', {
+          method: 'POST',
+          body: JSON.stringify({
+            playlistId: playlistId === 'all' ? null : playlistId,
+            playlistName,
+            songCount,
+          }),
+        });
+        await refreshHistory();
+        return;
+      } catch (error) {
+        console.error('Failed to save shuffle history:', error);
+      }
+    }
+
     const newHistory: ShuffleHistory = {
       id: Date.now().toString(),
       playlistId,
@@ -80,7 +238,7 @@ export function PlaylistProvider({ children }: { children: ReactNode }) {
       ...prev,
       [playlistId]: (prev[playlistId] || 0) + 1,
     }));
-  }, []);
+  }, [isGuest, refreshHistory]);
 
   const getShuffleCount = useCallback((playlistId: string): number => {
     return shuffleCounts[playlistId] || 0;
@@ -109,6 +267,7 @@ export function PlaylistProvider({ children }: { children: ReactNode }) {
         allSongs,
         shuffleHistory,
         shuffleCounts,
+        isLoading,
         createPlaylist,
         deletePlaylist,
         addSongToPlaylist,
@@ -118,6 +277,7 @@ export function PlaylistProvider({ children }: { children: ReactNode }) {
         getShuffleCount,
         importAppleMusicPlaylists,
         importAppleMusicSongs,
+        refreshPlaylists,
       }}
     >
       {children}

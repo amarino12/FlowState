@@ -179,6 +179,151 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ message: "Logged out successfully" });
   });
 
+  // Helper to extract userId from JWT
+  const authenticateToken = (req: any, res: any): string | null => {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      res.status(401).json({ message: "Unauthorized" });
+      return null;
+    }
+    try {
+      const token = authHeader.substring(7);
+      const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
+      return decoded.userId;
+    } catch {
+      res.status(401).json({ message: "Invalid token" });
+      return null;
+    }
+  };
+
+  // Playlist routes
+  app.get("/api/playlists", async (req, res) => {
+    try {
+      const userId = authenticateToken(req, res);
+      if (!userId) return;
+      const userPlaylists = await storage.getPlaylistsByUser(userId);
+      res.json({ playlists: userPlaylists });
+    } catch (error) {
+      console.error("Fetch playlists error:", error);
+      res.status(500).json({ message: "Failed to fetch playlists" });
+    }
+  });
+
+  app.get("/api/playlists/:id", async (req, res) => {
+    try {
+      const userId = authenticateToken(req, res);
+      if (!userId) return;
+      const playlist = await storage.getPlaylistById(req.params.id);
+      if (!playlist) {
+        return res.status(404).json({ message: "Playlist not found" });
+      }
+      res.json({ playlist });
+    } catch (error) {
+      console.error("Fetch playlist error:", error);
+      res.status(500).json({ message: "Failed to fetch playlist" });
+    }
+  });
+
+  app.post("/api/playlists", async (req, res) => {
+    try {
+      const userId = authenticateToken(req, res);
+      if (!userId) return;
+      const { name, description } = req.body;
+      if (!name) {
+        return res.status(400).json({ message: "Missing playlist name" });
+      }
+      const playlist = await storage.createPlaylist(userId, name, description);
+      res.json({ playlist });
+    } catch (error) {
+      console.error("Create playlist error:", error);
+      res.status(500).json({ message: "Failed to create playlist" });
+    }
+  });
+
+  app.delete("/api/playlists/:id", async (req, res) => {
+    try {
+      const userId = authenticateToken(req, res);
+      if (!userId) return;
+      await storage.deletePlaylist(req.params.id, userId);
+      res.json({ message: "Playlist deleted" });
+    } catch (error) {
+      console.error("Delete playlist error:", error);
+      res.status(500).json({ message: "Failed to delete playlist" });
+    }
+  });
+
+  // Song routes
+  app.post("/api/playlists/:id/songs", async (req, res) => {
+    try {
+      const userId = authenticateToken(req, res);
+      if (!userId) return;
+      const { title, artist, album, duration, artworkUrl, externalId, source } = req.body;
+      if (!title || !artist || !album || duration === undefined) {
+        return res.status(400).json({ message: "Missing required song fields" });
+      }
+      const song = await storage.addSongToPlaylist(req.params.id, {
+        title, artist, album, duration, artworkUrl, externalId, source,
+      });
+      res.json({ song });
+    } catch (error) {
+      console.error("Add song error:", error);
+      res.status(500).json({ message: "Failed to add song" });
+    }
+  });
+
+  app.delete("/api/playlists/:playlistId/songs/:songId", async (req, res) => {
+    try {
+      const userId = authenticateToken(req, res);
+      if (!userId) return;
+      await storage.removeSongFromPlaylist(req.params.playlistId, req.params.songId);
+      res.json({ message: "Song removed" });
+    } catch (error) {
+      console.error("Remove song error:", error);
+      res.status(500).json({ message: "Failed to remove song" });
+    }
+  });
+
+  // Shuffle history routes
+  app.get("/api/shuffle-history", async (req, res) => {
+    try {
+      const userId = authenticateToken(req, res);
+      if (!userId) return;
+      const history = await storage.getShuffleHistory(userId);
+      res.json({ history });
+    } catch (error) {
+      console.error("Fetch shuffle history error:", error);
+      res.status(500).json({ message: "Failed to fetch shuffle history" });
+    }
+  });
+
+  app.post("/api/shuffle-history", async (req, res) => {
+    try {
+      const userId = authenticateToken(req, res);
+      if (!userId) return;
+      const { playlistId, playlistName, songCount } = req.body;
+      if (!playlistName || songCount === undefined) {
+        return res.status(400).json({ message: "Missing required fields" });
+      }
+      const entry = await storage.addShuffleHistory(userId, playlistId || null, playlistName, songCount);
+      res.json({ entry });
+    } catch (error) {
+      console.error("Add shuffle history error:", error);
+      res.status(500).json({ message: "Failed to add shuffle history" });
+    }
+  });
+
+  app.post("/api/playlists/:id/shuffle", async (req, res) => {
+    try {
+      const userId = authenticateToken(req, res);
+      if (!userId) return;
+      await storage.updatePlaylistLastShuffled(req.params.id);
+      res.json({ message: "Shuffle recorded" });
+    } catch (error) {
+      console.error("Record shuffle error:", error);
+      res.status(500).json({ message: "Failed to record shuffle" });
+    }
+  });
+
   app.get("/api/apple-music/status", (req, res) => {
     res.json({
       configured: isAppleMusicConfigured(),
