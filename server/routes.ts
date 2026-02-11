@@ -3,6 +3,14 @@ import { createServer, type Server } from "node:http";
 import { hash, compare } from "bcrypt";
 import jwt from "jsonwebtoken";
 import { storage } from "./storage";
+import {
+  isAppleMusicConfigured,
+  generateDeveloperToken,
+  fetchUserPlaylists,
+  fetchPlaylistTracks,
+  fetchUserLibrarySongs,
+  searchCatalog,
+} from "./apple-music";
 
 const JWT_SECRET = process.env.SESSION_SECRET || "flowstate-secret-key";
 
@@ -158,6 +166,112 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/auth/logout", (req, res) => {
     res.json({ message: "Logged out successfully" });
+  });
+
+  app.get("/api/apple-music/status", (req, res) => {
+    res.json({
+      configured: isAppleMusicConfigured(),
+    });
+  });
+
+  app.get("/api/apple-music/developer-token", (req, res) => {
+    const token = generateDeveloperToken();
+    if (!token) {
+      return res.status(503).json({
+        message: "Apple Music is not configured. Provide APPLE_MUSIC_TEAM_ID, APPLE_MUSIC_KEY_ID, and APPLE_MUSIC_PRIVATE_KEY.",
+      });
+    }
+    res.json({ token });
+  });
+
+  app.post("/api/apple-music/playlists", async (req, res) => {
+    try {
+      const { musicUserToken } = req.body;
+      if (!musicUserToken) {
+        return res.status(400).json({ message: "Missing musicUserToken" });
+      }
+
+      const developerToken = generateDeveloperToken();
+      if (!developerToken) {
+        return res.status(503).json({ message: "Apple Music not configured" });
+      }
+
+      const playlists = await fetchUserPlaylists(developerToken, musicUserToken);
+      res.json({ playlists });
+    } catch (error: any) {
+      console.error("Apple Music playlists error:", error);
+      res.status(500).json({ message: error.message || "Failed to fetch playlists" });
+    }
+  });
+
+  app.post("/api/apple-music/playlist-tracks", async (req, res) => {
+    try {
+      const { musicUserToken, playlistId } = req.body;
+      if (!musicUserToken || !playlistId) {
+        return res.status(400).json({ message: "Missing musicUserToken or playlistId" });
+      }
+
+      const developerToken = generateDeveloperToken();
+      if (!developerToken) {
+        return res.status(503).json({ message: "Apple Music not configured" });
+      }
+
+      const tracks = await fetchPlaylistTracks(developerToken, musicUserToken, playlistId);
+      res.json({ tracks });
+    } catch (error: any) {
+      console.error("Apple Music tracks error:", error);
+      res.status(500).json({ message: error.message || "Failed to fetch tracks" });
+    }
+  });
+
+  app.post("/api/apple-music/library-songs", async (req, res) => {
+    try {
+      const { musicUserToken, limit, offset } = req.body;
+      if (!musicUserToken) {
+        return res.status(400).json({ message: "Missing musicUserToken" });
+      }
+
+      const developerToken = generateDeveloperToken();
+      if (!developerToken) {
+        return res.status(503).json({ message: "Apple Music not configured" });
+      }
+
+      const songs = await fetchUserLibrarySongs(
+        developerToken,
+        musicUserToken,
+        limit || 100,
+        offset || 0
+      );
+      res.json({ songs });
+    } catch (error: any) {
+      console.error("Apple Music library error:", error);
+      res.status(500).json({ message: error.message || "Failed to fetch library" });
+    }
+  });
+
+  app.get("/api/apple-music/search", async (req, res) => {
+    try {
+      const { term, storefront, limit } = req.query;
+      if (!term) {
+        return res.status(400).json({ message: "Missing search term" });
+      }
+
+      const developerToken = generateDeveloperToken();
+      if (!developerToken) {
+        return res.status(503).json({ message: "Apple Music not configured" });
+      }
+
+      const results = await searchCatalog(
+        developerToken,
+        term as string,
+        (storefront as string) || "us",
+        Number(limit) || 25
+      );
+      res.json({ results });
+    } catch (error: any) {
+      console.error("Apple Music search error:", error);
+      res.status(500).json({ message: error.message || "Search failed" });
+    }
   });
 
   const httpServer = createServer(app);
