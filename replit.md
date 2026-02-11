@@ -51,7 +51,8 @@ client/
 │   ├── AuthContext.tsx
 │   ├── PlayerContext.tsx
 │   ├── PlaylistContext.tsx
-│   └── AppleMusicContext.tsx
+│   ├── AppleMusicContext.tsx
+│   └── SpotifyContext.tsx
 ├── navigation/               # Navigation structure
 │   ├── RootStackNavigator.tsx
 │   ├── MainTabNavigator.tsx
@@ -64,6 +65,7 @@ server/
 ├── index.ts                  # Express server entry
 ├── routes.ts                 # API routes
 ├── apple-music.ts            # Apple MusicKit service
+├── spotify.ts                # Spotify OAuth service
 └── storage.ts                # Data storage
 ```
 
@@ -128,7 +130,35 @@ The `smartShuffle` function in `data/mockData.ts`:
 - **Settings Screen**: Shows Apple Music connection status and configuration guidance
 - **Data Mapping**: PlaylistContext has importAppleMusicPlaylists and importAppleMusicSongs methods to merge Apple Music data with local data
 
+## Spotify Integration
+- **Status**: Prepared and ready for credentials (manual setup, not using Replit connector)
+- **Backend Service** (`server/spotify.ts`):
+  - OAuth 2.0 authorization code flow (auth URL generation, code-to-token exchange, token refresh)
+  - Fetch user playlists, playlist tracks, and saved/liked tracks
+  - Search Spotify catalog for tracks
+  - All functions map Spotify API responses to FlowState's Song/Playlist types
+- **API Endpoints**:
+  - GET /api/spotify/status - Check if Spotify credentials are configured
+  - GET /api/spotify/auth-url - Generate Spotify OAuth authorization URL
+  - POST /api/spotify/token - Exchange authorization code for access/refresh tokens
+  - POST /api/spotify/refresh - Refresh an expired access token
+  - POST /api/spotify/playlists - Fetch user's playlists
+  - POST /api/spotify/playlist-tracks - Fetch tracks for a specific playlist
+  - POST /api/spotify/saved-tracks - Fetch user's liked/saved tracks
+  - GET /api/spotify/search - Search Spotify catalog for tracks
+- **Frontend Context** (`client/contexts/SpotifyContext.tsx`):
+  - Manages OAuth state (access token, refresh token, expiry)
+  - Auto-refreshes expired tokens before API calls
+  - Stores tokens in AsyncStorage for persistence
+  - Provides methods: checkStatus, getAuthUrl, handleAuthCallback, disconnect, fetchPlaylists, fetchPlaylistTracks, fetchSavedTracks, searchSongs
+- **Required Environment Variables** (secrets):
+  - SPOTIFY_CLIENT_ID - Spotify Developer App Client ID
+  - SPOTIFY_CLIENT_SECRET - Spotify Developer App Client Secret
+- **Settings Screen**: Shows Spotify connection status alongside Apple Music
+- **Data Mapping**: PlaylistContext importAppleMusicPlaylists/importAppleMusicSongs methods also work for Spotify data (same Song/Playlist types)
+
 ## Recent Changes
+- Added Spotify integration (backend OAuth service, API endpoints, frontend context, Settings UI)
 - Added Apple MusicKit integration (backend service, API endpoints, frontend context, Settings UI)
 - Shuffle history now persists across the app - shuffling any playlist or all songs adds an entry to Recent Shuffles on Home screen
 - Made entire app interactive with full playlist management using PlaylistContext
