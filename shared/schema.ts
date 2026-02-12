@@ -25,6 +25,8 @@ export const playlists = pgTable("playlists", {
   name: text("name").notNull(),
   description: text("description"),
   artworkUrl: text("artwork_url"),
+  source: text("source").default("local"),
+  externalId: text("external_id"),
   createdAt: timestamp("created_at").defaultNow(),
   lastShuffled: timestamp("last_shuffled"),
 });

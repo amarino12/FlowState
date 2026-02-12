@@ -184,8 +184,9 @@ export async function fetchPlaylistTracks(
   limit: number = 100,
   offset: number = 0
 ): Promise<any[]> {
+  const fields = "items(is_local,track(id,name,artists(id,name),album(id,name,images),duration_ms,uri,preview_url)),total,next";
   const response = await fetch(
-    `https://api.spotify.com/v1/playlists/${playlistId}/tracks?limit=${limit}&offset=${offset}`,
+    `https://api.spotify.com/v1/playlists/${playlistId}/tracks?limit=${limit}&offset=${offset}&fields=${encodeURIComponent(fields)}&market=from_token`,
     {
       headers: { Authorization: `Bearer ${accessToken}` },
     }

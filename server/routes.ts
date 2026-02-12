@@ -471,16 +471,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const spotifyPlaylists = await fetchSpotifyPlaylists(accessToken, 50, 0);
       let totalSongs = 0;
+      let skippedPlaylists = 0;
       const importedPlaylists = [];
 
       for (const sp of spotifyPlaylists) {
         try {
-          const playlist = await storage.createPlaylist(
-            userId,
-            sp.name,
-            sp.description || undefined,
-            sp.artworkUrl || undefined
-          );
+          const existing = await storage.findPlaylistByExternalId(userId, sp.sourceId, "spotify");
+          let playlistId: string;
+
+          if (existing) {
+            playlistId = existing.id;
+            skippedPlaylists++;
+          } else {
+            const playlist = await storage.createPlaylist(
+              userId,
+              sp.name,
+              sp.description || undefined,
+              sp.artworkUrl || undefined,
+              "spotify",
+              sp.sourceId
+            );
+            playlistId = playlist.id;
+          }
 
           let tracks: any[] = [];
           try {
@@ -490,7 +502,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
 
           for (const track of tracks) {
-            await storage.addSongToPlaylist(playlist.id, {
+            await storage.addSongToPlaylist(playlistId, {
               title: track.title,
               artist: track.artist,
               album: track.album,
@@ -502,7 +514,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             totalSongs++;
           }
 
-          const fullPlaylist = await storage.getPlaylistById(playlist.id);
+          const fullPlaylist = await storage.getPlaylistById(playlistId);
           importedPlaylists.push(fullPlaylist);
         } catch (plErr: any) {
           console.warn(`Skipping playlist "${sp.name}": ${plErr.message}`);

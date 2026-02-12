@@ -100,22 +100,33 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async createPlaylist(userId: string, name: string, description?: string, artworkUrl?: string) {
+  async createPlaylist(userId: string, name: string, description?: string, artworkUrl?: string, source?: string, externalId?: string) {
     const [pl] = await db.insert(playlists).values({
       userId,
       name,
       description: description || null,
       artworkUrl: artworkUrl || null,
+      source: source || "local",
+      externalId: externalId || null,
     }).returning();
     return {
       id: pl.id,
       name: pl.name,
       description: pl.description,
       artworkUrl: pl.artworkUrl,
+      source: pl.source,
+      externalId: pl.externalId,
       createdAt: pl.createdAt,
       lastShuffled: pl.lastShuffled,
       songs: [],
     };
+  }
+
+  async findPlaylistByExternalId(userId: string, externalId: string, source: string) {
+    const [pl] = await db.select().from(playlists).where(
+      and(eq(playlists.userId, userId), eq(playlists.externalId, externalId), eq(playlists.source, source))
+    );
+    return pl || null;
   }
 
   async deletePlaylist(playlistId: string, userId: string) {
