@@ -13,12 +13,18 @@ interface SpotifyState {
   error: string | null;
 }
 
+interface SpotifySyncResult {
+  playlistCount: number;
+  songCount: number;
+}
+
 interface SpotifyContextType {
   state: SpotifyState;
   checkStatus: () => Promise<void>;
   getAuthUrl: (redirectUri: string) => Promise<string | null>;
   handleAuthCallback: (code: string, redirectUri: string) => Promise<void>;
   disconnect: () => Promise<void>;
+  syncLibrary: () => Promise<SpotifySyncResult>;
   fetchPlaylists: () => Promise<Playlist[]>;
   fetchPlaylistTracks: (playlistSourceId: string) => Promise<Song[]>;
   fetchSavedTracks: (limit?: number, offset?: number) => Promise<Song[]>;
@@ -168,6 +174,27 @@ export function SpotifyProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const syncLibrary = useCallback(async (): Promise<SpotifySyncResult> => {
+    const token = await getValidToken();
+    if (!token) throw new Error('Not connected to Spotify');
+
+    setState(prev => ({ ...prev, isLoading: true, error: null }));
+    try {
+      const res = await apiRequest('POST', '/api/spotify/sync', {
+        accessToken: token,
+      });
+      const data = await res.json();
+      setState(prev => ({ ...prev, isLoading: false }));
+      return {
+        playlistCount: data.playlistCount || 0,
+        songCount: data.songCount || 0,
+      };
+    } catch (error: any) {
+      setState(prev => ({ ...prev, isLoading: false, error: error.message }));
+      throw error;
+    }
+  }, [getValidToken]);
+
   const fetchPlaylists = useCallback(async (): Promise<Playlist[]> => {
     const token = await getValidToken();
     if (!token) return [];
@@ -254,6 +281,7 @@ export function SpotifyProvider({ children }: { children: ReactNode }) {
         getAuthUrl,
         handleAuthCallback,
         disconnect,
+        syncLibrary,
         fetchPlaylists,
         fetchPlaylistTracks,
         fetchSavedTracks,

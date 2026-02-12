@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { StyleSheet, View, ScrollView, Alert, Platform } from "react-native";
+import { StyleSheet, View, ScrollView, Alert, Platform, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useNavigation } from "@react-navigation/native";
@@ -16,6 +16,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAppleMusic } from "@/contexts/AppleMusicContext";
 import { useSpotify } from "@/contexts/SpotifyContext";
+import { usePlaylists } from "@/contexts/PlaylistContext";
 import { getApiUrl } from "@/lib/query-client";
 import { Spacing, Colors } from "@/constants/theme";
 
@@ -29,8 +30,10 @@ export default function SettingsScreen() {
   const { logout } = useAuth();
   const appleMusic = useAppleMusic();
   const spotify = useSpotify();
+  const { refreshPlaylists } = usePlaylists();
 
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
 
   useEffect(() => {
     appleMusic.checkStatus();
@@ -154,6 +157,25 @@ export default function SettingsScreen() {
     }
   };
 
+  const handleSyncSpotify = async () => {
+    if (Platform.OS !== "web") {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    }
+    setIsSyncing(true);
+    try {
+      const result = await spotify.syncLibrary();
+      await refreshPlaylists();
+      Alert.alert(
+        "Sync Complete",
+        `Imported ${result.playlistCount} playlist${result.playlistCount !== 1 ? 's' : ''} with ${result.songCount} song${result.songCount !== 1 ? 's' : ''} from Spotify.`
+      );
+    } catch (e: any) {
+      Alert.alert("Sync Failed", e.message || "Could not sync your Spotify library.");
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
   const getSpotifyDescription = () => {
     if (spotify.state.isConnected) return "Connected";
     if (spotify.state.isConfigured) return "Tap to connect";
@@ -238,6 +260,17 @@ export default function SettingsScreen() {
             onPress={handleConnectSpotify}
             value={getSpotifyValue()}
           />
+          {spotify.state.isConnected ? (
+            <>
+              <View style={styles.rowSeparator} />
+              <SettingsRow
+                icon="refresh-cw"
+                label={isSyncing ? "Syncing..." : "Sync Spotify Library"}
+                description={isSyncing ? "Importing playlists and songs" : "Pull playlists, songs, and artwork from Spotify"}
+                onPress={isSyncing ? undefined : handleSyncSpotify}
+              />
+            </>
+          ) : null}
           {!spotify.state.isConfigured ? (
             <View style={styles.configNote}>
               <ThemedText type="caption" secondary>

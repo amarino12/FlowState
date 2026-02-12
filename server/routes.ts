@@ -458,6 +458,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Spotify Sync - imports all playlists and tracks from Spotify into the user's account
+  app.post("/api/spotify/sync", async (req, res) => {
+    try {
+      const userId = authenticateToken(req, res);
+      if (!userId) return;
+
+      const { accessToken } = req.body;
+      if (!accessToken) {
+        return res.status(400).json({ message: "Missing accessToken" });
+      }
+
+      const spotifyPlaylists = await fetchSpotifyPlaylists(accessToken, 50, 0);
+      let totalSongs = 0;
+      const importedPlaylists = [];
+
+      for (const sp of spotifyPlaylists) {
+        const playlist = await storage.createPlaylist(
+          userId,
+          sp.name,
+          sp.description || undefined,
+          sp.artworkUrl || undefined
+        );
+
+        const tracks = await fetchSpotifyTracks(accessToken, sp.sourceId, 100, 0);
+
+        for (const track of tracks) {
+          await storage.addSongToPlaylist(playlist.id, {
+            title: track.title,
+            artist: track.artist,
+            album: track.album,
+            duration: track.duration,
+            artworkUrl: track.artworkUrl,
+            externalId: track.sourceId || track.id,
+            source: "spotify",
+          });
+          totalSongs++;
+        }
+
+        const fullPlaylist = await storage.getPlaylistById(playlist.id);
+        importedPlaylists.push(fullPlaylist);
+      }
+
+      res.json({
+        message: "Sync complete",
+        playlistCount: importedPlaylists.length,
+        songCount: totalSongs,
+        playlists: importedPlaylists,
+      });
+    } catch (error: any) {
+      console.error("Spotify sync error:", error);
+      res.status(500).json({ message: error.message || "Sync failed" });
+    }
+  });
+
   // Spotify OAuth callback - serves HTML that sends the auth code back to the opener window
   app.get("/api/spotify/callback", (req, res) => {
     const { code, error, state } = req.query;

@@ -100,11 +100,12 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async createPlaylist(userId: string, name: string, description?: string) {
+  async createPlaylist(userId: string, name: string, description?: string, artworkUrl?: string) {
     const [pl] = await db.insert(playlists).values({
       userId,
       name,
       description: description || null,
+      artworkUrl: artworkUrl || null,
     }).returning();
     return {
       id: pl.id,
