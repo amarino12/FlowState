@@ -180,43 +180,54 @@ export async function fetchUserPlaylists(
     }));
 }
 
+function mapTrackItems(items: any[]): any[] {
+  return items
+    .filter((item: any) => item.track && item.track.id && !item.is_local)
+    .map((item: any) => {
+      const t = item.track;
+      return {
+        id: `sp_${t.id}`,
+        title: t.name,
+        artist: (t.artists || []).map((a: any) => a.name).join(", "),
+        album: t.album?.name || "Unknown Album",
+        duration: Math.floor((t.duration_ms || 0) / 1000),
+        artworkUrl: t.album?.images ? getAlbumArt(t.album.images) : undefined,
+        source: "spotify",
+        sourceId: t.id,
+      };
+    });
+}
+
 export async function fetchPlaylistTracks(
   accessToken: string,
   playlistId: string,
   limit: number = 100,
   offset: number = 0
 ): Promise<any[]> {
-  const fields = "items(is_local,track(id,name,artists(id,name),album(id,name,images),duration_ms,uri,preview_url)),total,next";
-  const response = await fetch(
-    `https://api.spotify.com/v1/playlists/${playlistId}/tracks?limit=${limit}&offset=${offset}&fields=${encodeURIComponent(fields)}&market=from_token`,
-    {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    }
+  const tracksRes = await fetch(
+    `https://api.spotify.com/v1/playlists/${playlistId}/tracks?limit=${limit}&offset=${offset}&market=from_token`,
+    { headers: { Authorization: `Bearer ${accessToken}` } }
   );
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Spotify API error: ${response.status} - ${errorText}`);
+  if (tracksRes.ok) {
+    const data = await tracksRes.json();
+    return mapTrackItems(data.items || []);
   }
 
-  const data = await response.json();
-  const items = data.items || [];
+  console.log(`Playlist tracks endpoint returned ${tracksRes.status}, trying full playlist endpoint...`);
+  const fullRes = await fetch(
+    `https://api.spotify.com/v1/playlists/${playlistId}?market=from_token`,
+    { headers: { Authorization: `Bearer ${accessToken}` } }
+  );
 
-  return items
-    .filter((item: any) => item.track && !item.is_local)
-    .map((item: any) => {
-      const t: SpotifyTrack = item.track;
-      return {
-        id: `sp_${t.id}`,
-        title: t.name,
-        artist: t.artists.map((a) => a.name).join(", "),
-        album: t.album.name,
-        duration: Math.floor(t.duration_ms / 1000),
-        artworkUrl: getAlbumArt(t.album.images),
-        source: "spotify",
-        sourceId: t.id,
-      };
-    });
+  if (fullRes.ok) {
+    const data = await fullRes.json();
+    const items = data.tracks?.items || [];
+    return mapTrackItems(items);
+  }
+
+  const errorText = await fullRes.text();
+  throw new Error(`Spotify API error: ${fullRes.status} - ${errorText}`);
 }
 
 export async function fetchUserSavedTracks(

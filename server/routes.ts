@@ -524,6 +524,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
+      try {
+        const savedExternalId = "spotify_liked_songs";
+        const existingLiked = await storage.findPlaylistByExternalId(userId, savedExternalId, "spotify");
+        let likedPlaylistId: string;
+
+        if (existingLiked) {
+          likedPlaylistId = existingLiked.id;
+        } else {
+          const likedPlaylist = await storage.createPlaylist(
+            userId,
+            "Liked Songs",
+            "Your Spotify liked songs",
+            undefined,
+            "spotify",
+            savedExternalId
+          );
+          likedPlaylistId = likedPlaylist.id;
+        }
+
+        let savedTracks: any[] = [];
+        try {
+          savedTracks = await fetchUserSavedTracks(accessToken, 50, 0);
+          console.log(`Fetched ${savedTracks.length} saved/liked tracks from Spotify`);
+        } catch (savedErr: any) {
+          console.warn(`Could not fetch saved tracks: ${savedErr.message}`);
+        }
+
+        for (const track of savedTracks) {
+          await storage.addSongToPlaylist(likedPlaylistId, {
+            title: track.title,
+            artist: track.artist,
+            album: track.album,
+            duration: track.duration,
+            artworkUrl: track.artworkUrl,
+            externalId: track.sourceId || track.id,
+            source: "spotify",
+          });
+          totalSongs++;
+        }
+
+        if (savedTracks.length > 0) {
+          const fullLikedPlaylist = await storage.getPlaylistById(likedPlaylistId);
+          importedPlaylists.push(fullLikedPlaylist);
+        }
+      } catch (likedErr: any) {
+        console.warn(`Skipping liked songs: ${likedErr.message}`);
+      }
+
+      console.log(`Sync complete: ${importedPlaylists.length} playlists, ${totalSongs} songs`);
       res.json({
         message: "Sync complete",
         playlistCount: importedPlaylists.length,
