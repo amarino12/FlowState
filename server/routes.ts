@@ -469,7 +469,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Missing accessToken" });
       }
 
+      console.log("Starting Spotify sync for user:", userId);
       const spotifyPlaylists = await fetchSpotifyPlaylists(accessToken, 50, 0);
+      console.log(`Fetched ${spotifyPlaylists.length} playlists from Spotify`);
       let totalSongs = 0;
       let skippedPlaylists = 0;
       const importedPlaylists = [];
@@ -497,6 +499,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           let tracks: any[] = [];
           try {
             tracks = await fetchSpotifyTracks(accessToken, sp.sourceId, 100, 0);
+            console.log(`Fetched ${tracks.length} tracks for playlist "${sp.name}"`);
           } catch (trackErr: any) {
             console.warn(`Skipping tracks for playlist "${sp.name}": ${trackErr.message}`);
           }

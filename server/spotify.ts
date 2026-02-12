@@ -165,17 +165,19 @@ export async function fetchUserPlaylists(
   }
 
   const data = await response.json();
-  const playlists: SpotifyPlaylist[] = data.items || [];
+  const items = data.items || [];
 
-  return playlists.map((p) => ({
-    id: `sp_${p.id}`,
-    name: p.name,
-    description: p.description || "",
-    artworkUrl: getAlbumArt(p.images),
-    songCount: p.tracks.total,
-    source: "spotify",
-    sourceId: p.id,
-  }));
+  return items
+    .filter((p: any) => p && p.id && p.name)
+    .map((p: any) => ({
+      id: `sp_${p.id}`,
+      name: p.name,
+      description: p.description || "",
+      artworkUrl: p.images && p.images.length > 0 ? getAlbumArt(p.images) : undefined,
+      songCount: p.tracks?.total || 0,
+      source: "spotify",
+      sourceId: p.id,
+    }));
 }
 
 export async function fetchPlaylistTracks(
