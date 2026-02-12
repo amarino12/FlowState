@@ -3,6 +3,28 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Song, Playlist } from '@/types/music';
 import { apiRequest, getApiUrl } from '@/lib/query-client';
 
+const AUTH_TOKEN_KEY = 'flowstate_auth_token';
+
+async function authApiRequest(method: string, path: string, data?: unknown) {
+  const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+  const baseUrl = getApiUrl();
+  const url = new URL(path, baseUrl);
+  const headers: Record<string, string> = {};
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  if (data) headers['Content-Type'] = 'application/json';
+  const res = await fetch(url, {
+    method,
+    headers,
+    body: data ? JSON.stringify(data) : undefined,
+    credentials: 'include',
+  });
+  if (!res.ok) {
+    const text = (await res.text()) || res.statusText;
+    throw new Error(`${res.status}: ${text}`);
+  }
+  return res;
+}
+
 interface SpotifyState {
   isConfigured: boolean;
   isConnected: boolean;
@@ -180,7 +202,7 @@ export function SpotifyProvider({ children }: { children: ReactNode }) {
 
     setState(prev => ({ ...prev, isLoading: true, error: null }));
     try {
-      const res = await apiRequest('POST', '/api/spotify/sync', {
+      const res = await authApiRequest('POST', '/api/spotify/sync', {
         accessToken: token,
       });
       const data = await res.json();
