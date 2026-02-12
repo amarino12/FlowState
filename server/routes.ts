@@ -458,6 +458,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Spotify OAuth callback - serves HTML that sends the auth code back to the opener window
+  app.get("/api/spotify/callback", (req, res) => {
+    const { code, error, state } = req.query;
+    res.setHeader("Content-Type", "text/html");
+    res.send(`<!DOCTYPE html>
+<html><head><title>Spotify Authorization</title></head>
+<body style="background:#0A0A0A;color:#fff;font-family:system-ui;display:flex;align-items:center;justify-content:center;height:100vh;margin:0">
+<div style="text-align:center">
+${error 
+  ? `<p>Authorization failed: ${error}</p><script>setTimeout(()=>window.close(),2000)</script>` 
+  : `<p>Connecting to Spotify...</p>
+<script>
+if(window.opener){window.opener.postMessage({type:'spotify-callback',code:'${code}',state:'${state || ''}'},'*');setTimeout(()=>window.close(),1000)}
+else{window.location.href='/?spotify_code=${code}';}
+</script>`}
+</div></body></html>`);
+  });
+
   // Spotify routes
   app.get("/api/spotify/status", (req, res) => {
     res.json({

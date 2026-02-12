@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { StyleSheet, View, ScrollView, Alert, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -7,6 +7,8 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import Animated, { FadeIn } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
+import * as Linking from "expo-linking";
+import * as WebBrowser from "expo-web-browser";
 
 import { ThemedText } from "@/components/ThemedText";
 import { SettingsRow } from "@/components/SettingsRow";
@@ -14,6 +16,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAppleMusic } from "@/contexts/AppleMusicContext";
 import { useSpotify } from "@/contexts/SpotifyContext";
+import { getApiUrl } from "@/lib/query-client";
 import { Spacing, Colors } from "@/constants/theme";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -88,6 +91,24 @@ export default function SettingsScreen() {
     return "Not configured";
   };
 
+  const spotifyRedirectUri = `${getApiUrl()}api/spotify/callback`.replace(/\/\//g, '/').replace(':/', '://');
+
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const handleMessage = async (event: MessageEvent) => {
+      if (event.data?.type === "spotify-callback" && event.data.code) {
+        try {
+          await spotify.handleAuthCallback(event.data.code, spotifyRedirectUri);
+          Alert.alert("Spotify Connected", "Your Spotify account has been connected successfully!");
+        } catch (e: any) {
+          Alert.alert("Connection Failed", e.message || "Could not connect to Spotify.");
+        }
+      }
+    };
+    window.addEventListener("message", handleMessage);
+    return () => window.removeEventListener("message", handleMessage);
+  }, [spotifyRedirectUri]);
+
   const handleConnectSpotify = async () => {
     if (Platform.OS !== "web") {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -120,11 +141,17 @@ export default function SettingsScreen() {
       return;
     }
 
-    Alert.alert(
-      "Spotify Ready",
-      "The server is configured for Spotify. On a real device, you'll be redirected to Spotify to authorize FlowState to access your playlists and library.",
-      [{ text: "OK" }]
-    );
+    const authUrl = await spotify.getAuthUrl(spotifyRedirectUri);
+    if (!authUrl) {
+      Alert.alert("Error", "Could not generate Spotify authorization URL.");
+      return;
+    }
+
+    if (Platform.OS === "web") {
+      window.open(authUrl, "spotify-auth", "width=500,height=700,left=200,top=100");
+    } else {
+      await WebBrowser.openBrowserAsync(authUrl);
+    }
   };
 
   const getSpotifyDescription = () => {
