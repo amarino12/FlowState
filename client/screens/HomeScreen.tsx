@@ -120,7 +120,7 @@ export default function HomeScreen() {
       </Button>
 
       {favoriteShuffles.length > 0 ? (
-        <>
+        <View style={styles.favoritesSection}>
           <ThemedText type="headline" style={styles.sectionTitle}>
             Favorite Shuffles
           </ThemedText>
@@ -134,7 +134,7 @@ export default function HomeScreen() {
               />
             </View>
           ))}
-        </>
+        </View>
       ) : null}
 
       {shuffleHistory.length > 0 ? (
@@ -165,7 +165,7 @@ export default function HomeScreen() {
           },
         ]}
         scrollIndicatorInsets={{ bottom: insets.bottom }}
-        data={shuffleHistory}
+        data={shuffleHistory.slice(0, 5)}
         keyExtractor={(item) => item.id}
         renderItem={({ item, index }) => (
           <ShuffleHistoryCard
@@ -253,5 +253,8 @@ const styles = StyleSheet.create({
   },
   favoriteItem: {
     marginBottom: Spacing.md,
+  },
+  favoritesSection: {
+    marginBottom: Spacing.xl,
   },
 });
