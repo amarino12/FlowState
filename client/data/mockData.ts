@@ -159,7 +159,7 @@ export function smartShuffle(songs: Song[]): Song[] {
   const remaining = [...songs];
   const recentArtists: string[] = [];
   const recentAlbums: string[] = [];
-  const artistWindow = 4;
+  const artistWindow = 6;
   const albumWindow = 2;
 
   while (remaining.length > 0) {
