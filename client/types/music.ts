@@ -23,6 +23,7 @@ export interface ShuffleHistory {
   playlistName: string;
   timestamp: Date;
   songCount: number;
+  isFavorite?: boolean;
 }
 
 export interface DiscoverSong extends Song {

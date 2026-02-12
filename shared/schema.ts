@@ -61,6 +61,7 @@ export const shuffleHistory = pgTable("shuffle_history", {
   playlistId: varchar("playlist_id"),
   playlistName: text("playlist_name").notNull(),
   songCount: integer("song_count").notNull(),
+  isFavorite: integer("is_favorite").default(0),
   timestamp: timestamp("timestamp").defaultNow(),
 });
 

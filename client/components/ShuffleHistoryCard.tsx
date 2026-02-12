@@ -18,6 +18,7 @@ import { formatRelativeTime } from "@/data/mockData";
 interface ShuffleHistoryCardProps {
   history: ShuffleHistory;
   onPress: () => void;
+  onToggleFavorite?: () => void;
   index?: number;
 }
 
@@ -26,6 +27,7 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 export function ShuffleHistoryCard({
   history,
   onPress,
+  onToggleFavorite,
   index = 0,
 }: ShuffleHistoryCardProps) {
   const { theme } = useTheme();
@@ -46,6 +48,11 @@ export function ShuffleHistoryCard({
   const handlePress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     onPress();
+  };
+
+  const handleFavorite = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    onToggleFavorite?.();
   };
 
   return (
@@ -71,6 +78,21 @@ export function ShuffleHistoryCard({
             {history.songCount} songs shuffled
           </ThemedText>
         </View>
+        {onToggleFavorite ? (
+          <Pressable
+            onPress={handleFavorite}
+            hitSlop={8}
+            style={styles.favoriteButton}
+            testID={`favorite-shuffle-${history.id}`}
+          >
+            <Feather
+              name="heart"
+              size={18}
+              color={history.isFavorite ? Colors.dark.primary : theme.textSecondary}
+              style={history.isFavorite ? { opacity: 1 } : { opacity: 0.5 }}
+            />
+          </Pressable>
+        ) : null}
         <ThemedText type="caption" secondary>
           {formatRelativeTime(history.timestamp)}
         </ThemedText>
@@ -96,5 +118,8 @@ const styles = StyleSheet.create({
   },
   info: {
     flex: 1,
+  },
+  favoriteButton: {
+    padding: Spacing.xs,
   },
 });

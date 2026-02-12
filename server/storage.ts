@@ -23,6 +23,8 @@ export interface IStorage {
 
   getShuffleHistory(userId: string, limit?: number): Promise<any[]>;
   addShuffleHistory(userId: string, playlistId: string | null, playlistName: string, songCount: number): Promise<any>;
+  toggleShuffleFavorite(id: string, userId: string): Promise<any>;
+  getFavoriteShuffles(userId: string): Promise<any[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -212,6 +214,28 @@ export class DatabaseStorage implements IStorage {
       songCount,
     }).returning();
     return row;
+  }
+
+  async toggleShuffleFavorite(id: string, userId: string) {
+    const [row] = await db.select().from(shuffleHistory).where(
+      and(eq(shuffleHistory.id, id), eq(shuffleHistory.userId, userId))
+    );
+    if (!row) return null;
+    const newVal = row.isFavorite ? 0 : 1;
+    const [updated] = await db.update(shuffleHistory)
+      .set({ isFavorite: newVal })
+      .where(and(eq(shuffleHistory.id, id), eq(shuffleHistory.userId, userId)))
+      .returning();
+    return updated;
+  }
+
+  async getFavoriteShuffles(userId: string) {
+    const rows = await db
+      .select()
+      .from(shuffleHistory)
+      .where(and(eq(shuffleHistory.userId, userId), eq(shuffleHistory.isFavorite, 1)))
+      .orderBy(shuffleHistory.timestamp);
+    return rows.reverse();
   }
 }
 

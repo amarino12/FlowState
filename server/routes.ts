@@ -340,6 +340,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/shuffle-history/:id/favorite", async (req, res) => {
+    try {
+      const userId = authenticateToken(req, res);
+      if (!userId) return;
+      const entry = await storage.toggleShuffleFavorite(req.params.id, userId);
+      if (!entry) {
+        return res.status(404).json({ message: "Shuffle history entry not found" });
+      }
+      res.json({ entry });
+    } catch (error) {
+      console.error("Toggle shuffle favorite error:", error);
+      res.status(500).json({ message: "Failed to toggle favorite" });
+    }
+  });
+
+  app.get("/api/shuffle-favorites", async (req, res) => {
+    try {
+      const userId = authenticateToken(req, res);
+      if (!userId) return;
+      const favorites = await storage.getFavoriteShuffles(userId);
+      res.json({ favorites });
+    } catch (error) {
+      console.error("Fetch shuffle favorites error:", error);
+      res.status(500).json({ message: "Failed to fetch favorites" });
+    }
+  });
+
   app.post("/api/playlists/:id/shuffle", async (req, res) => {
     try {
       const userId = authenticateToken(req, res);

@@ -32,7 +32,7 @@ export default function HomeScreen() {
   const { theme } = useTheme();
   const navigation = useNavigation<NavigationProp>();
   const { play } = usePlayer();
-  const { playlists, shuffleHistory, addShuffleHistory } = usePlaylists();
+  const { playlists, shuffleHistory, favoriteShuffles, addShuffleHistory, toggleShuffleFavorite } = usePlaylists();
   
   const [refreshing, setRefreshing] = useState(false);
   const [isShuffling, setIsShuffling] = useState(false);
@@ -119,6 +119,24 @@ export default function HomeScreen() {
         </View>
       </Button>
 
+      {favoriteShuffles.length > 0 ? (
+        <>
+          <ThemedText type="headline" style={styles.sectionTitle}>
+            Favorite Shuffles
+          </ThemedText>
+          {favoriteShuffles.map((fav, i) => (
+            <View key={fav.id} style={i < favoriteShuffles.length - 1 ? styles.favoriteItem : undefined}>
+              <ShuffleHistoryCard
+                history={fav}
+                onPress={() => handleHistoryPress(fav)}
+                onToggleFavorite={() => toggleShuffleFavorite(fav.id)}
+                index={0}
+              />
+            </View>
+          ))}
+        </>
+      ) : null}
+
       {shuffleHistory.length > 0 ? (
         <ThemedText type="headline" style={styles.sectionTitle}>
           Recent Shuffles
@@ -153,6 +171,7 @@ export default function HomeScreen() {
           <ShuffleHistoryCard
             history={item}
             onPress={() => handleHistoryPress(item)}
+            onToggleFavorite={() => toggleShuffleFavorite(item.id)}
             index={index}
           />
         )}
@@ -231,5 +250,8 @@ const styles = StyleSheet.create({
   },
   emptyHistoryText: {
     textAlign: "center",
+  },
+  favoriteItem: {
+    marginBottom: Spacing.md,
   },
 });

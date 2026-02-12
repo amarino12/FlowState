@@ -10,6 +10,7 @@ interface PlaylistContextType {
   playlists: Playlist[];
   allSongs: Song[];
   shuffleHistory: ShuffleHistory[];
+  favoriteShuffles: ShuffleHistory[];
   shuffleCounts: Record<string, number>;
   isLoading: boolean;
   createPlaylist: (name: string, description?: string) => Promise<Playlist>;
@@ -18,6 +19,7 @@ interface PlaylistContextType {
   removeSongFromPlaylist: (playlistId: string, songId: string) => Promise<void>;
   getPlaylistById: (playlistId: string) => Playlist | undefined;
   addShuffleHistory: (playlistId: string, playlistName: string, songCount: number) => Promise<void>;
+  toggleShuffleFavorite: (id: string) => Promise<void>;
   getShuffleCount: (playlistId: string) => number;
   importAppleMusicPlaylists: (playlists: Playlist[]) => void;
   importAppleMusicSongs: (songs: Song[]) => void;
@@ -50,6 +52,7 @@ export function PlaylistProvider({ children }: { children: ReactNode }) {
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [allSongs, setAllSongs] = useState<Song[]>([]);
   const [shuffleHistory, setShuffleHistory] = useState<ShuffleHistory[]>([]);
+  const [favoriteShuffles, setFavoriteShuffles] = useState<ShuffleHistory[]>([]);
   const [shuffleCounts, setShuffleCounts] = useState<Record<string, number>>({});
   const [isLoading, setIsLoading] = useState(false);
 
@@ -88,19 +91,22 @@ export function PlaylistProvider({ children }: { children: ReactNode }) {
     }
   }, [isGuest, isAuthenticated]);
 
+  const mapHistory = (h: any): ShuffleHistory => ({
+    id: h.id,
+    playlistId: h.playlistId || 'all',
+    playlistName: h.playlistName,
+    timestamp: new Date(h.timestamp),
+    songCount: h.songCount,
+    isFavorite: !!h.isFavorite,
+  });
+
   const refreshHistory = useCallback(async () => {
     if (isGuest || !isAuthenticated) return;
     try {
       const res = await authFetch('/api/shuffle-history');
       if (res.ok) {
         const data = await res.json();
-        const mapped: ShuffleHistory[] = data.history.map((h: any) => ({
-          id: h.id,
-          playlistId: h.playlistId || 'all',
-          playlistName: h.playlistName,
-          timestamp: new Date(h.timestamp),
-          songCount: h.songCount,
-        }));
+        const mapped = data.history.map(mapHistory);
         setShuffleHistory(mapped);
         const counts: Record<string, number> = {};
         mapped.forEach((h: ShuffleHistory) => {
@@ -113,14 +119,29 @@ export function PlaylistProvider({ children }: { children: ReactNode }) {
     }
   }, [isGuest, isAuthenticated]);
 
+  const refreshFavorites = useCallback(async () => {
+    if (isGuest || !isAuthenticated) return;
+    try {
+      const res = await authFetch('/api/shuffle-favorites');
+      if (res.ok) {
+        const data = await res.json();
+        setFavoriteShuffles(data.favorites.map(mapHistory));
+      }
+    } catch (error) {
+      console.error('Failed to fetch favorite shuffles:', error);
+    }
+  }, [isGuest, isAuthenticated]);
+
   useEffect(() => {
     if (isAuthenticated && !isGuest) {
       refreshPlaylists();
       refreshHistory();
+      refreshFavorites();
     } else {
       setPlaylists([]);
       setAllSongs([]);
       setShuffleHistory([]);
+      setFavoriteShuffles([]);
       setShuffleCounts({});
     }
   }, [isAuthenticated, isGuest, user?.id]);
@@ -240,6 +261,30 @@ export function PlaylistProvider({ children }: { children: ReactNode }) {
     }));
   }, [isGuest, refreshHistory]);
 
+  const toggleShuffleFavorite = useCallback(async (id: string) => {
+    if (!isGuest) {
+      try {
+        await authFetch(`/api/shuffle-history/${id}/favorite`, { method: 'POST' });
+        await refreshHistory();
+        await refreshFavorites();
+      } catch (error) {
+        console.error('Failed to toggle shuffle favorite:', error);
+      }
+    } else {
+      setShuffleHistory(prev => prev.map(h =>
+        h.id === id ? { ...h, isFavorite: !h.isFavorite } : h
+      ));
+      setFavoriteShuffles(prev => {
+        const existing = prev.find(h => h.id === id);
+        if (existing) {
+          return prev.filter(h => h.id !== id);
+        }
+        const item = shuffleHistory.find(h => h.id === id);
+        return item ? [...prev, { ...item, isFavorite: true }] : prev;
+      });
+    }
+  }, [isGuest, refreshHistory, refreshFavorites, shuffleHistory]);
+
   const getShuffleCount = useCallback((playlistId: string): number => {
     return shuffleCounts[playlistId] || 0;
   }, [shuffleCounts]);
@@ -266,6 +311,7 @@ export function PlaylistProvider({ children }: { children: ReactNode }) {
         playlists,
         allSongs,
         shuffleHistory,
+        favoriteShuffles,
         shuffleCounts,
         isLoading,
         createPlaylist,
@@ -274,6 +320,7 @@ export function PlaylistProvider({ children }: { children: ReactNode }) {
         removeSongFromPlaylist,
         getPlaylistById,
         addShuffleHistory,
+        toggleShuffleFavorite,
         getShuffleCount,
         importAppleMusicPlaylists,
         importAppleMusicSongs,
