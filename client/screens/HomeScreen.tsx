@@ -119,12 +119,12 @@ export default function HomeScreen() {
         </View>
       </Button>
 
-      {favoriteShuffles.length > 0 ? (
-        <View style={styles.favoritesSection}>
-          <ThemedText type="headline" style={styles.sectionTitle}>
-            Favorite Shuffles
-          </ThemedText>
-          {favoriteShuffles.map((fav, i) => (
+      <View style={styles.favoritesSection}>
+        <ThemedText type="headline" style={styles.sectionTitle}>
+          Favorite Shuffles
+        </ThemedText>
+        {favoriteShuffles.length > 0 ? (
+          favoriteShuffles.map((fav, i) => (
             <View key={fav.id} style={i < favoriteShuffles.length - 1 ? styles.favoriteItem : undefined}>
               <ShuffleHistoryCard
                 history={fav}
@@ -133,9 +133,13 @@ export default function HomeScreen() {
                 index={0}
               />
             </View>
-          ))}
-        </View>
-      ) : null}
+          ))
+        ) : (
+          <ThemedText type="body" secondary style={styles.emptyFavoritesText}>
+            Tap the heart on any shuffle to save it here
+          </ThemedText>
+        )}
+      </View>
 
       {shuffleHistory.length > 0 ? (
         <ThemedText type="headline" style={styles.sectionTitle}>
@@ -256,5 +260,9 @@ const styles = StyleSheet.create({
   },
   favoritesSection: {
     marginBottom: Spacing.xl,
+  },
+  emptyFavoritesText: {
+    textAlign: "center",
+    paddingVertical: Spacing.lg,
   },
 });
