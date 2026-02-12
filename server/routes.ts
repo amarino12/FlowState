@@ -175,6 +175,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.put("/api/auth/profile", async (req, res) => {
+    try {
+      const userId = authenticateToken(req, res);
+      if (!userId) return;
+
+      const { displayName, avatarUrl } = req.body;
+      if (!displayName && avatarUrl === undefined) {
+        return res.status(400).json({ message: "No fields to update" });
+      }
+
+      const user = await storage.updateUser(userId, { displayName, avatarUrl });
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      res.json({
+        id: user.id,
+        email: user.email,
+        displayName: user.displayName,
+        avatarUrl: user.avatarUrl,
+        provider: user.provider,
+      });
+    } catch (error) {
+      console.error("Update profile error:", error);
+      res.status(500).json({ message: "Failed to update profile" });
+    }
+  });
+
   app.post("/api/auth/logout", (req, res) => {
     res.json({ message: "Logged out successfully" });
   });

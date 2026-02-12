@@ -1,11 +1,12 @@
 import React, { useState } from "react";
-import { StyleSheet, View, TextInput, ScrollView, Image, Pressable } from "react-native";
+import { StyleSheet, View, TextInput, ScrollView, Image, Pressable, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useNavigation } from "@react-navigation/native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import * as ImagePicker from "expo-image-picker";
 
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
@@ -21,16 +22,54 @@ export default function EditProfileScreen() {
   const { user, updateProfile, isGuest } = useAuth();
 
   const [displayName, setDisplayName] = useState(user?.displayName || "");
+  const [avatarUri, setAvatarUri] = useState<string | undefined>(user?.avatarUrl);
+  const [isSaving, setIsSaving] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
-  const handleSave = () => {
-    if (displayName.trim()) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      updateProfile(displayName.trim());
-      navigation.goBack();
+  const handlePickImage = async () => {
+    if (Platform.OS !== "web") {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== "granted") {
+      setErrorMessage("Photo library access is needed to change your avatar.");
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.7,
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      setAvatarUri(result.assets[0].uri);
+      setErrorMessage("");
     }
   };
 
-  const hasChanges = displayName.trim() !== user?.displayName;
+  const handleSave = async () => {
+    if (!displayName.trim() || isSaving) return;
+    setIsSaving(true);
+    setErrorMessage("");
+    try {
+      if (Platform.OS !== "web") {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+      await updateProfile(displayName.trim(), avatarUri);
+      navigation.goBack();
+    } catch (error: any) {
+      setErrorMessage(error.message || "Failed to save changes");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const hasChanges =
+    displayName.trim() !== user?.displayName ||
+    avatarUri !== user?.avatarUrl;
 
   return (
     <ScrollView
@@ -46,11 +85,11 @@ export default function EditProfileScreen() {
     >
       <Animated.View entering={FadeIn.duration(400)}>
         <View style={styles.avatarSection}>
-          <View style={styles.avatarContainer}>
+          <Pressable onPress={handlePickImage} style={styles.avatarContainer}>
             <Image
               source={
-                user?.avatarUrl
-                  ? { uri: user.avatarUrl }
+                avatarUri
+                  ? { uri: avatarUri }
                   : require("../../assets/images/default-avatar.png")
               }
               style={styles.avatar}
@@ -58,7 +97,7 @@ export default function EditProfileScreen() {
             <View style={[styles.editBadge, { backgroundColor: Colors.dark.primary }]}>
               <Feather name="camera" size={14} color={theme.buttonText} />
             </View>
-          </View>
+          </Pressable>
           <ThemedText type="caption" secondary style={styles.avatarHint}>
             Tap to change photo
           </ThemedText>
@@ -80,6 +119,7 @@ export default function EditProfileScreen() {
           value={displayName}
           onChangeText={setDisplayName}
           autoCapitalize="words"
+          testID="input-display-name"
         />
 
         <ThemedText type="caption" secondary style={styles.label}>
@@ -100,12 +140,22 @@ export default function EditProfileScreen() {
           </View>
         ) : null}
 
+        {errorMessage ? (
+          <View style={styles.errorContainer}>
+            <Feather name="alert-circle" size={14} color={Colors.dark.error} />
+            <ThemedText type="caption" style={styles.errorText}>
+              {errorMessage}
+            </ThemedText>
+          </View>
+        ) : null}
+
         <Button
           onPress={handleSave}
-          disabled={!hasChanges || !displayName.trim()}
+          disabled={!hasChanges || !displayName.trim() || isSaving}
           style={styles.saveButton}
+          testID="button-save-profile"
         >
-          Save Changes
+          {isSaving ? "Saving..." : "Save Changes"}
         </Button>
       </Animated.View>
     </ScrollView>
@@ -171,6 +221,19 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   guestNoticeText: {
+    flex: 1,
+  },
+  errorContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: Spacing.md,
+    backgroundColor: "rgba(239, 68, 68, 0.1)",
+    borderRadius: BorderRadius.sm,
+    marginBottom: Spacing.md,
+    gap: Spacing.sm,
+  },
+  errorText: {
+    color: Colors.dark.error,
     flex: 1,
   },
   saveButton: {

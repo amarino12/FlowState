@@ -8,6 +8,7 @@ export interface IStorage {
   getUserByAppleId(appleUserId: string): Promise<User | undefined>;
   getUserByGoogleId(googleUserId: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  updateUser(id: string, data: { displayName?: string; avatarUrl?: string }): Promise<User | undefined>;
 
   getPlaylistsByUser(userId: string): Promise<any[]>;
   getPlaylistById(playlistId: string): Promise<any | undefined>;
@@ -54,6 +55,15 @@ export class DatabaseStorage implements IStorage {
       appleUserId: insertUser.appleUserId || null,
       googleUserId: insertUser.googleUserId || null,
     }).returning();
+    return user;
+  }
+
+  async updateUser(id: string, data: { displayName?: string; avatarUrl?: string }): Promise<User | undefined> {
+    const updateData: Record<string, any> = {};
+    if (data.displayName !== undefined) updateData.displayName = data.displayName;
+    if (data.avatarUrl !== undefined) updateData.avatarUrl = data.avatarUrl;
+    if (Object.keys(updateData).length === 0) return this.getUser(id);
+    const [user] = await db.update(users).set(updateData).where(eq(users.id, id)).returning();
     return user;
   }
 

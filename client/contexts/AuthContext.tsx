@@ -21,7 +21,7 @@ interface AuthContextType {
   loginWithApple: (identityToken: string, fullName?: string) => Promise<void>;
   continueAsGuest: () => void;
   logout: () => Promise<void>;
-  updateProfile: (displayName: string) => void;
+  updateProfile: (displayName: string, avatarUrl?: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -142,11 +142,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const updateProfile = useCallback((displayName: string) => {
-    if (user) {
-      setUser({ ...user, displayName });
+  const updateProfile = useCallback(async (displayName: string, avatarUrl?: string) => {
+    if (!user) return;
+    if (isGuest) {
+      setUser({ ...user, displayName, ...(avatarUrl !== undefined ? { avatarUrl } : {}) });
+      return;
     }
-  }, [user]);
+    const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+    if (!token) return;
+    const body: Record<string, string> = {};
+    if (displayName) body.displayName = displayName;
+    if (avatarUrl !== undefined) body.avatarUrl = avatarUrl;
+    const response = await fetch(new URL('/api/auth/profile', getApiUrl()).toString(), {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.message || 'Failed to update profile');
+    }
+    const updatedUser = await response.json();
+    setUser(updatedUser);
+  }, [user, isGuest]);
 
   return (
     <AuthContext.Provider

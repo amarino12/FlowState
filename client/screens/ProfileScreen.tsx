@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet, View, Image, ScrollView, Pressable } from "react-native";
+import { StyleSheet, View, Image, ScrollView, Pressable, Alert, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
@@ -28,8 +28,8 @@ export default function ProfileScreen() {
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
   const navigation = useNavigation<NavigationProp>();
-  const { user, isGuest } = useAuth();
-  const { playlists } = usePlaylists();
+  const { user, isGuest, logout } = useAuth();
+  const { playlists, shuffleHistory } = usePlaylists();
 
   const avatarScale = useSharedValue(1);
 
@@ -45,9 +45,34 @@ export default function ProfileScreen() {
     avatarScale.value = withSpring(1, { damping: 15, stiffness: 150 });
   };
 
+  const handleAvatarPress = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    navigation.navigate("EditProfile");
+  };
+
   const handleSettingsPress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     navigation.navigate("Settings");
+  };
+
+  const handleLogout = () => {
+    if (Platform.OS !== "web") {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    }
+    Alert.alert(
+      "Sign Out",
+      "Are you sure you want to sign out?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Sign Out",
+          style: "destructive",
+          onPress: async () => {
+            await logout();
+          },
+        },
+      ]
+    );
   };
 
   const totalSongs = playlists.reduce((acc, p) => acc + p.songs.length, 0);
@@ -67,6 +92,7 @@ export default function ProfileScreen() {
     >
       <Animated.View entering={FadeIn.duration(400)} style={styles.profileSection}>
         <AnimatedPressable
+          onPress={handleAvatarPress}
           onPressIn={handleAvatarPressIn}
           onPressOut={handleAvatarPressOut}
           style={[styles.avatarContainer, avatarAnimatedStyle]}
@@ -101,9 +127,15 @@ export default function ProfileScreen() {
         />
         <StatCard
           icon="music"
-          label="Total Songs"
+          label="Songs"
           value={totalSongs}
           index={1}
+        />
+        <StatCard
+          icon="shuffle"
+          label="Shuffles"
+          value={shuffleHistory.length}
+          index={2}
         />
       </View>
 
@@ -149,19 +181,70 @@ export default function ProfileScreen() {
       <Animated.View entering={FadeIn.delay(300).duration(400)}>
         <Card
           elevation={1}
-          style={styles.settingsCard}
-          onPress={handleSettingsPress}
+          style={styles.menuCard}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            navigation.navigate("EditProfile");
+          }}
         >
-          <View style={styles.settingsContent}>
+          <View style={styles.menuContent}>
             <View
               style={[
-                styles.settingsIcon,
+                styles.menuIcon,
+                { backgroundColor: theme.backgroundSecondary },
+              ]}
+            >
+              <Feather name="edit-2" size={20} color={Colors.dark.primary} />
+            </View>
+            <ThemedText type="body">Edit Profile</ThemedText>
+            <Feather
+              name="chevron-right"
+              size={20}
+              color={theme.textSecondary}
+              style={styles.chevron}
+            />
+          </View>
+        </Card>
+
+        <Card
+          elevation={1}
+          style={styles.menuCard}
+          onPress={handleSettingsPress}
+        >
+          <View style={styles.menuContent}>
+            <View
+              style={[
+                styles.menuIcon,
                 { backgroundColor: theme.backgroundSecondary },
               ]}
             >
               <Feather name="settings" size={20} color={Colors.dark.primary} />
             </View>
             <ThemedText type="body">Settings</ThemedText>
+            <Feather
+              name="chevron-right"
+              size={20}
+              color={theme.textSecondary}
+              style={styles.chevron}
+            />
+          </View>
+        </Card>
+
+        <Card
+          elevation={1}
+          style={styles.menuCard}
+          onPress={handleLogout}
+        >
+          <View style={styles.menuContent}>
+            <View
+              style={[
+                styles.menuIcon,
+                { backgroundColor: 'rgba(239, 68, 68, 0.15)' },
+              ]}
+            >
+              <Feather name="log-out" size={20} color={Colors.dark.error} />
+            </View>
+            <ThemedText type="body" style={{ color: Colors.dark.error }}>Sign Out</ThemedText>
             <Feather
               name="chevron-right"
               size={20}
@@ -249,15 +332,15 @@ const styles = StyleSheet.create({
   artistInfo: {
     flex: 1,
   },
-  settingsCard: {
-    marginTop: Spacing.md,
+  menuCard: {
+    marginBottom: Spacing.sm,
   },
-  settingsContent: {
+  menuContent: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.md,
   },
-  settingsIcon: {
+  menuIcon: {
     width: 40,
     height: 40,
     borderRadius: BorderRadius.xs,
