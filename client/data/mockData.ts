@@ -152,6 +152,21 @@ function hasArtistOverlap(songArtists: string[], recentArtists: string[]): boole
   return songArtists.some(a => recentArtists.includes(a));
 }
 
+function weightedRandomPick(candidates: Song[], artistPlayCount: Map<string, number>): Song {
+  const weights = candidates.map(song => {
+    const artists = extractAllArtists(song.artist);
+    const maxPlayed = Math.max(...artists.map(a => artistPlayCount.get(a) || 0));
+    return 1 / (1 + maxPlayed);
+  });
+  const totalWeight = weights.reduce((sum, w) => sum + w, 0);
+  let roll = Math.random() * totalWeight;
+  for (let i = 0; i < candidates.length; i++) {
+    roll -= weights[i];
+    if (roll <= 0) return candidates[i];
+  }
+  return candidates[candidates.length - 1];
+}
+
 export function smartShuffle(songs: Song[]): Song[] {
   if (songs.length <= 1) return [...songs];
 
@@ -159,6 +174,7 @@ export function smartShuffle(songs: Song[]): Song[] {
   const remaining = [...songs];
   const recentArtists: string[] = [];
   const recentAlbums: string[] = [];
+  const artistPlayCount = new Map<string, number>();
   const artistWindow = 6;
   const albumWindow = 2;
 
@@ -171,19 +187,16 @@ export function smartShuffle(songs: Song[]): Song[] {
 
     let nextSong: Song;
     if (candidates.length > 0) {
-      const randomIndex = Math.floor(Math.random() * candidates.length);
-      nextSong = candidates[randomIndex];
+      nextSong = weightedRandomPick(candidates, artistPlayCount);
     } else {
       const artistOnlyCandidates = remaining.filter((song) => {
         const songArtists = extractAllArtists(song.artist);
         return !hasArtistOverlap(songArtists, recentArtists);
       });
       if (artistOnlyCandidates.length > 0) {
-        const randomIndex = Math.floor(Math.random() * artistOnlyCandidates.length);
-        nextSong = artistOnlyCandidates[randomIndex];
+        nextSong = weightedRandomPick(artistOnlyCandidates, artistPlayCount);
       } else {
-        const randomIndex = Math.floor(Math.random() * remaining.length);
-        nextSong = remaining[randomIndex];
+        nextSong = weightedRandomPick(remaining, artistPlayCount);
       }
     }
 
@@ -191,6 +204,10 @@ export function smartShuffle(songs: Song[]): Song[] {
     remaining.splice(remaining.indexOf(nextSong), 1);
 
     const nextArtists = extractAllArtists(nextSong.artist);
+    for (const a of nextArtists) {
+      artistPlayCount.set(a, (artistPlayCount.get(a) || 0) + 1);
+    }
+
     recentArtists.push(...nextArtists);
     while (recentArtists.length > artistWindow) recentArtists.shift();
 
