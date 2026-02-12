@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   StyleSheet,
   View,
@@ -6,6 +6,8 @@ import {
   Pressable,
   ScrollView,
   Platform,
+  FlatList,
+  Modal,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -16,22 +18,39 @@ import Animated, { FadeIn, SlideInUp } from "react-native-reanimated";
 import { ThemedText } from "@/components/ThemedText";
 import { usePlayer } from "@/contexts/PlayerContext";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
+import { Song } from "@/types/music";
 
 export default function NowPlayingScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
-  const { playerState, pause, resume, skipNext, skipPrevious } = usePlayer();
-  const { currentSong, isPlaying, queue, currentIndex } = playerState;
+  const {
+    playerState,
+    pause,
+    resume,
+    skipNext,
+    skipPrevious,
+    toggleShuffle,
+    cycleRepeat,
+    toggleLike,
+    isLiked,
+    play,
+  } = usePlayer();
+  const { currentSong, isPlaying, queue, currentIndex, isShuffled, repeatMode } = playerState;
+  const [showQueue, setShowQueue] = useState(false);
 
   if (!currentSong) {
     navigation.goBack();
     return null;
   }
 
-  const handlePlayPause = () => {
+  const haptic = (style: Haptics.ImpactFeedbackStyle = Haptics.ImpactFeedbackStyle.Light) => {
     if (Platform.OS !== "web") {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      Haptics.impactAsync(style);
     }
+  };
+
+  const handlePlayPause = () => {
+    haptic(Haptics.ImpactFeedbackStyle.Medium);
     if (isPlaying) {
       pause();
     } else {
@@ -40,24 +59,97 @@ export default function NowPlayingScreen() {
   };
 
   const handleSkipNext = () => {
-    if (Platform.OS !== "web") {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
+    haptic();
     skipNext();
   };
 
   const handleSkipPrevious = () => {
-    if (Platform.OS !== "web") {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
+    haptic();
     skipPrevious();
   };
 
   const handleClose = () => {
-    if (Platform.OS !== "web") {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
+    haptic();
     navigation.goBack();
+  };
+
+  const handleShuffle = () => {
+    haptic();
+    toggleShuffle();
+  };
+
+  const handleRepeat = () => {
+    haptic();
+    cycleRepeat();
+  };
+
+  const handleLike = () => {
+    haptic(Haptics.ImpactFeedbackStyle.Medium);
+    toggleLike(currentSong.id);
+  };
+
+  const handleToggleQueue = () => {
+    haptic();
+    setShowQueue(true);
+  };
+
+  const handleQueueSongPress = (song: Song, index: number) => {
+    haptic();
+    play(song, queue);
+    setShowQueue(false);
+  };
+
+  const liked = isLiked(currentSong.id);
+
+  const repeatIcon = repeatMode === "one" ? "repeat" : "repeat";
+  const repeatColor =
+    repeatMode === "off" ? Colors.dark.textSecondary : Colors.dark.primary;
+
+  const formatDuration = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${String(secs).padStart(2, "0")}`;
+  };
+
+  const renderQueueItem = ({ item, index }: { item: Song; index: number }) => {
+    const isCurrentSong = index === currentIndex;
+    return (
+      <Pressable
+        style={[styles.queueItem, isCurrentSong ? styles.queueItemActive : null]}
+        onPress={() => handleQueueSongPress(item, index)}
+      >
+        <View style={styles.queueItemNumber}>
+          <ThemedText
+            type="caption"
+            style={{ color: isCurrentSong ? Colors.dark.primary : Colors.dark.textSecondary }}
+          >
+            {index + 1}
+          </ThemedText>
+        </View>
+        {item.artworkUrl ? (
+          <Image source={{ uri: item.artworkUrl }} style={styles.queueItemArt} />
+        ) : (
+          <View style={[styles.queueItemArt, styles.queueItemArtPlaceholder]}>
+            <Feather name="music" size={14} color={Colors.dark.textSecondary} />
+          </View>
+        )}
+        <View style={styles.queueItemInfo}>
+          <ThemedText
+            type="body"
+            numberOfLines={1}
+            style={isCurrentSong ? { color: Colors.dark.primary } : undefined}
+          >
+            {item.title}
+          </ThemedText>
+          <ThemedText type="caption" secondary numberOfLines={1}>
+            {item.artist}
+          </ThemedText>
+        </View>
+        <ThemedText type="caption" secondary>
+          {formatDuration(item.duration)}
+        </ThemedText>
+      </Pressable>
+    );
   };
 
   return (
@@ -109,7 +201,7 @@ export default function NowPlayingScreen() {
               1:24
             </ThemedText>
             <ThemedText type="caption" secondary>
-              {Math.floor(currentSong.duration / 60)}:{String(currentSong.duration % 60).padStart(2, "0")}
+              {formatDuration(currentSong.duration)}
             </ThemedText>
           </View>
         </View>
@@ -131,16 +223,31 @@ export default function NowPlayingScreen() {
         </Animated.View>
 
         <View style={styles.extraControls}>
-          <Pressable style={styles.extraButton}>
-            <Feather name="shuffle" size={22} color={Colors.dark.textSecondary} />
+          <Pressable onPress={handleShuffle} style={styles.extraButton} testID="button-shuffle">
+            <Feather
+              name="shuffle"
+              size={22}
+              color={isShuffled ? Colors.dark.primary : Colors.dark.textSecondary}
+            />
+            {isShuffled ? <View style={styles.activeIndicator} /> : null}
           </Pressable>
-          <Pressable style={styles.extraButton}>
-            <Feather name="repeat" size={22} color={Colors.dark.textSecondary} />
+          <Pressable onPress={handleRepeat} style={styles.extraButton} testID="button-repeat">
+            <Feather name={repeatIcon} size={22} color={repeatColor} />
+            {repeatMode === "one" ? (
+              <View style={styles.repeatOneBadge}>
+                <ThemedText type="caption" style={styles.repeatOneText}>1</ThemedText>
+              </View>
+            ) : null}
+            {repeatMode !== "off" ? <View style={styles.activeIndicator} /> : null}
           </Pressable>
-          <Pressable style={styles.extraButton}>
-            <Feather name="heart" size={22} color={Colors.dark.textSecondary} />
+          <Pressable onPress={handleLike} style={styles.extraButton} testID="button-like">
+            <Feather
+              name={liked ? "heart" : "heart"}
+              size={22}
+              color={liked ? Colors.dark.primary : Colors.dark.textSecondary}
+            />
           </Pressable>
-          <Pressable style={styles.extraButton}>
+          <Pressable onPress={handleToggleQueue} style={styles.extraButton} testID="button-queue">
             <Feather name="list" size={22} color={Colors.dark.textSecondary} />
           </Pressable>
         </View>
@@ -149,10 +256,39 @@ export default function NowPlayingScreen() {
           <View style={styles.queueInfo}>
             <ThemedText type="caption" secondary>
               Playing {currentIndex + 1} of {queue.length} songs
+              {isShuffled ? " (Shuffled)" : ""}
+              {repeatMode !== "off" ? ` (Repeat ${repeatMode})` : ""}
             </ThemedText>
           </View>
         ) : null}
       </ScrollView>
+
+      <Modal
+        visible={showQueue}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setShowQueue(false)}
+      >
+        <View style={[styles.queueModal, { paddingTop: insets.top }]}>
+          <View style={styles.queueHeader}>
+            <ThemedText type="h3">Queue</ThemedText>
+            <Pressable onPress={() => setShowQueue(false)} style={styles.closeButton}>
+              <Feather name="x" size={24} color={Colors.dark.text} />
+            </Pressable>
+          </View>
+          <ThemedText type="caption" secondary style={styles.queueSubtitle}>
+            {queue.length} song{queue.length !== 1 ? "s" : ""}
+            {isShuffled ? " (Shuffled)" : ""}
+          </ThemedText>
+          <FlatList
+            data={queue}
+            keyExtractor={(item, index) => `${item.id}-${index}`}
+            renderItem={renderQueueItem}
+            contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.xl }}
+            showsVerticalScrollIndicator={false}
+          />
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -187,10 +323,6 @@ const styles = StyleSheet.create({
     width: "100%",
     aspectRatio: 1,
     marginBottom: Spacing.xl,
-    shadowColor: Colors.dark.primary,
-    shadowOffset: { width: 0, height: 20 },
-    shadowOpacity: 0.4,
-    shadowRadius: 30,
   },
   artwork: {
     width: "100%",
@@ -272,7 +404,72 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  activeIndicator: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: Colors.dark.primary,
+    marginTop: 2,
+  },
+  repeatOneBadge: {
+    position: "absolute",
+    top: 4,
+    right: 4,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: Colors.dark.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  repeatOneText: {
+    fontSize: 8,
+    fontWeight: "700",
+    color: Colors.dark.buttonText,
+  },
   queueInfo: {
     alignItems: "center",
+  },
+  queueModal: {
+    flex: 1,
+    backgroundColor: Colors.dark.backgroundRoot,
+    paddingHorizontal: Spacing.md,
+  },
+  queueHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: Spacing.md,
+  },
+  queueSubtitle: {
+    marginBottom: Spacing.md,
+  },
+  queueItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+    gap: Spacing.sm,
+  },
+  queueItemActive: {
+    backgroundColor: Colors.dark.backgroundSecondary,
+  },
+  queueItemNumber: {
+    width: 28,
+    alignItems: "center",
+  },
+  queueItemArt: {
+    width: 40,
+    height: 40,
+    borderRadius: BorderRadius.xs,
+  },
+  queueItemArtPlaceholder: {
+    backgroundColor: Colors.dark.backgroundTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  queueItemInfo: {
+    flex: 1,
   },
 });
