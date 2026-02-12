@@ -474,30 +474,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const importedPlaylists = [];
 
       for (const sp of spotifyPlaylists) {
-        const playlist = await storage.createPlaylist(
-          userId,
-          sp.name,
-          sp.description || undefined,
-          sp.artworkUrl || undefined
-        );
+        try {
+          const playlist = await storage.createPlaylist(
+            userId,
+            sp.name,
+            sp.description || undefined,
+            sp.artworkUrl || undefined
+          );
 
-        const tracks = await fetchSpotifyTracks(accessToken, sp.sourceId, 100, 0);
+          let tracks: any[] = [];
+          try {
+            tracks = await fetchSpotifyTracks(accessToken, sp.sourceId, 100, 0);
+          } catch (trackErr: any) {
+            console.warn(`Skipping tracks for playlist "${sp.name}": ${trackErr.message}`);
+          }
 
-        for (const track of tracks) {
-          await storage.addSongToPlaylist(playlist.id, {
-            title: track.title,
-            artist: track.artist,
-            album: track.album,
-            duration: track.duration,
-            artworkUrl: track.artworkUrl,
-            externalId: track.sourceId || track.id,
-            source: "spotify",
-          });
-          totalSongs++;
+          for (const track of tracks) {
+            await storage.addSongToPlaylist(playlist.id, {
+              title: track.title,
+              artist: track.artist,
+              album: track.album,
+              duration: track.duration,
+              artworkUrl: track.artworkUrl,
+              externalId: track.sourceId || track.id,
+              source: "spotify",
+            });
+            totalSongs++;
+          }
+
+          const fullPlaylist = await storage.getPlaylistById(playlist.id);
+          importedPlaylists.push(fullPlaylist);
+        } catch (plErr: any) {
+          console.warn(`Skipping playlist "${sp.name}": ${plErr.message}`);
         }
-
-        const fullPlaylist = await storage.getPlaylistById(playlist.id);
-        importedPlaylists.push(fullPlaylist);
       }
 
       res.json({
