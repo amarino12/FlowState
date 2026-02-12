@@ -141,6 +141,17 @@ export const mockUserProfile: UserProfile = {
   joinedAt: new Date("2024-01-01"),
 };
 
+function extractAllArtists(artistField: string): string[] {
+  return artistField
+    .split(/,\s*|\s+feat\.?\s+|\s+ft\.?\s+|\s+featuring\s+|\s+&\s+|\s+x\s+|\s+with\s+/i)
+    .map(a => a.trim().toLowerCase())
+    .filter(a => a.length > 0);
+}
+
+function hasArtistOverlap(songArtists: string[], recentArtists: string[]): boolean {
+  return songArtists.some(a => recentArtists.includes(a));
+}
+
 export function smartShuffle(songs: Song[]): Song[] {
   if (songs.length <= 1) return [...songs];
 
@@ -148,24 +159,25 @@ export function smartShuffle(songs: Song[]): Song[] {
   const remaining = [...songs];
   const recentArtists: string[] = [];
   const recentAlbums: string[] = [];
-  const artistWindow = 3;
+  const artistWindow = 4;
   const albumWindow = 2;
 
   while (remaining.length > 0) {
-    const candidates = remaining.filter(
-      (song) =>
-        !recentArtists.includes(song.artist) &&
-        !recentAlbums.includes(song.album)
-    );
+    const candidates = remaining.filter((song) => {
+      const songArtists = extractAllArtists(song.artist);
+      return !hasArtistOverlap(songArtists, recentArtists) &&
+        !recentAlbums.includes(song.album);
+    });
 
     let nextSong: Song;
     if (candidates.length > 0) {
       const randomIndex = Math.floor(Math.random() * candidates.length);
       nextSong = candidates[randomIndex];
     } else {
-      const artistOnlyCandidates = remaining.filter(
-        (song) => !recentArtists.includes(song.artist)
-      );
+      const artistOnlyCandidates = remaining.filter((song) => {
+        const songArtists = extractAllArtists(song.artist);
+        return !hasArtistOverlap(songArtists, recentArtists);
+      });
       if (artistOnlyCandidates.length > 0) {
         const randomIndex = Math.floor(Math.random() * artistOnlyCandidates.length);
         nextSong = artistOnlyCandidates[randomIndex];
@@ -178,8 +190,9 @@ export function smartShuffle(songs: Song[]): Song[] {
     shuffled.push(nextSong);
     remaining.splice(remaining.indexOf(nextSong), 1);
 
-    recentArtists.push(nextSong.artist);
-    if (recentArtists.length > artistWindow) recentArtists.shift();
+    const nextArtists = extractAllArtists(nextSong.artist);
+    recentArtists.push(...nextArtists);
+    while (recentArtists.length > artistWindow) recentArtists.shift();
 
     recentAlbums.push(nextSong.album);
     if (recentAlbums.length > albumWindow) recentAlbums.shift();
