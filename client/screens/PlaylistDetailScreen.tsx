@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { StyleSheet, View, FlatList, Image, Pressable, Alert } from "react-native";
+import { StyleSheet, View, FlatList, Image, Pressable, Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRoute, RouteProp, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -50,6 +50,7 @@ export default function PlaylistDetailScreen() {
 
   const playlist = getPlaylistById(route.params.playlistId);
   const [songs, setSongs] = useState<Song[]>(playlist?.songs || []);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
   
   const shuffleCount = getShuffleCount(route.params.playlistId);
   const totalPossibleShuffles = useMemo(() => calculateFactorial(songs.length), [songs.length]);
@@ -90,21 +91,13 @@ export default function PlaylistDetailScreen() {
   };
 
   const handleDeletePlaylist = () => {
-    Alert.alert(
-      "Delete Playlist",
-      `Are you sure you want to delete "${playlist.name}"?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: () => {
-            deletePlaylist(playlist.id);
-            navigation.goBack();
-          },
-        },
-      ]
-    );
+    setShowDeleteModal(true);
+  };
+
+  const confirmDeletePlaylist = async () => {
+    setShowDeleteModal(false);
+    await deletePlaylist(playlist.id);
+    navigation.goBack();
   };
 
   const renderHeader = () => (
@@ -233,6 +226,37 @@ export default function PlaylistDetailScreen() {
         ListHeaderComponent={renderHeader}
         ListEmptyComponent={renderEmptySongs}
       />
+      <Modal
+        visible={showDeleteModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowDeleteModal(false)}
+      >
+        <Pressable style={styles.modalOverlay} onPress={() => setShowDeleteModal(false)}>
+          <View style={[styles.modalContent, { backgroundColor: theme.backgroundElevated }]}>
+            <ThemedText type="h3" style={styles.modalTitle}>Delete Playlist</ThemedText>
+            <ThemedText type="body" secondary style={styles.modalMessage}>
+              Are you sure you want to delete "{playlist.name}"? This cannot be undone.
+            </ThemedText>
+            <View style={styles.modalButtons}>
+              <Pressable
+                testID="button-cancel-delete"
+                style={[styles.modalButton, { backgroundColor: theme.backgroundSecondary }]}
+                onPress={() => setShowDeleteModal(false)}
+              >
+                <ThemedText type="body" style={{ fontWeight: "600" }}>Cancel</ThemedText>
+              </Pressable>
+              <Pressable
+                testID="button-confirm-delete"
+                style={[styles.modalButton, { backgroundColor: Colors.dark.error }]}
+                onPress={confirmDeletePlaylist}
+              >
+                <ThemedText type="body" style={{ fontWeight: "600", color: "#fff" }}>Delete</ThemedText>
+              </Pressable>
+            </View>
+          </View>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -386,5 +410,34 @@ const styles = StyleSheet.create({
   infiniteText: {
     color: Colors.dark.primary,
     marginLeft: Spacing.sm,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: Spacing.xl,
+  },
+  modalContent: {
+    width: "100%",
+    maxWidth: 340,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.xl,
+  },
+  modalTitle: {
+    marginBottom: Spacing.sm,
+  },
+  modalMessage: {
+    marginBottom: Spacing.xl,
+  },
+  modalButtons: {
+    flexDirection: "row",
+    gap: Spacing.md,
+  },
+  modalButton: {
+    flex: 1,
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.md,
+    alignItems: "center",
   },
 });
