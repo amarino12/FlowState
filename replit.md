@@ -158,6 +158,10 @@ The `smartShuffle` function in `data/mockData.ts`:
 - **Data Mapping**: PlaylistContext importAppleMusicPlaylists/importAppleMusicSongs methods also work for Spotify data (same Song/Playlist types)
 
 ## Recent Changes
+- Added real album artwork on Discover page via Spotify Client Credentials API (POST /api/artwork/lookup endpoint, artwork caching in DiscoverScreen)
+- Added dark/light mode toggle in Settings with ThemeContext and AsyncStorage persistence
+- Migrated all hardcoded Colors.dark references to dynamic theme object across all components/screens/navigators
+- Fixed delete playlist modal to use solid opaque background instead of see-through
 - Added Spotify integration (backend OAuth service, API endpoints, frontend context, Settings UI)
 - Added Apple MusicKit integration (backend service, API endpoints, frontend context, Settings UI)
 - Shuffle history now persists across the app - shuffling any playlist or all songs adds an entry to Recent Shuffles on Home screen
