@@ -2,19 +2,19 @@ import { Platform } from "react-native";
 
 export const Colors = {
   light: {
-    text: "#FFFFFF",
-    textSecondary: "#B3B3B3",
-    buttonText: "#0A0A0A",
-    tabIconDefault: "#666666",
+    text: "#1A1A1A",
+    textSecondary: "#6B7280",
+    buttonText: "#FFFFFF",
+    tabIconDefault: "#9CA3AF",
     tabIconSelected: "#A855F7",
     link: "#A855F7",
     primary: "#A855F7",
     error: "#FF4D6A",
-    backgroundRoot: "#0A0A0A",
-    backgroundDefault: "#1A1A1A",
-    backgroundSecondary: "#2A2A2A",
-    backgroundTertiary: "#353535",
-    border: "#2A2A2A",
+    backgroundRoot: "#F5F5F7",
+    backgroundDefault: "#FFFFFF",
+    backgroundSecondary: "#F0F0F2",
+    backgroundTertiary: "#E5E5EA",
+    border: "#E5E5EA",
   },
   dark: {
     text: "#FFFFFF",

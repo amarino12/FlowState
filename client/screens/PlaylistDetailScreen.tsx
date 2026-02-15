@@ -233,7 +233,7 @@ export default function PlaylistDetailScreen() {
         onRequestClose={() => setShowDeleteModal(false)}
       >
         <Pressable style={styles.modalOverlay} onPress={() => setShowDeleteModal(false)}>
-          <View style={[styles.modalContent, { backgroundColor: theme.backgroundElevated }]}>
+          <View style={[styles.modalContent, { backgroundColor: theme.backgroundDefault }]}>
             <ThemedText type="h3" style={styles.modalTitle}>Delete Playlist</ThemedText>
             <ThemedText type="body" secondary style={styles.modalMessage}>
               Are you sure you want to delete "{playlist.name}"? This cannot be undone.
