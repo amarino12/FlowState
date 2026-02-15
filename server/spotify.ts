@@ -139,6 +139,67 @@ export async function refreshAccessToken(
   return response.json();
 }
 
+let cachedClientToken: { token: string; expiresAt: number } | null = null;
+
+export async function getClientCredentialsToken(): Promise<string | null> {
+  const config = getConfig();
+  if (!config) return null;
+
+  if (cachedClientToken && Date.now() < cachedClientToken.expiresAt - 60000) {
+    return cachedClientToken.token;
+  }
+
+  const credentials = Buffer.from(
+    `${config.clientId}:${config.clientSecret}`
+  ).toString("base64");
+
+  const response = await fetch("https://accounts.spotify.com/api/token", {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${credentials}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: new URLSearchParams({ grant_type: "client_credentials" }),
+  });
+
+  if (!response.ok) return null;
+
+  const data = await response.json();
+  cachedClientToken = {
+    token: data.access_token,
+    expiresAt: Date.now() + data.expires_in * 1000,
+  };
+  return data.access_token;
+}
+
+export async function lookupArtwork(
+  accessToken: string,
+  songs: { title: string; artist: string }[]
+): Promise<Record<string, string>> {
+  const results: Record<string, string> = {};
+
+  const lookups = songs.slice(0, 20).map(async (song) => {
+    const key = `${song.title}|||${song.artist}`;
+    try {
+      const q = encodeURIComponent(`track:${song.title} artist:${song.artist}`);
+      const res = await fetch(
+        `https://api.spotify.com/v1/search?q=${q}&type=track&limit=1`,
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+      if (!res.ok) return;
+      const data = await res.json();
+      const track = data.tracks?.items?.[0];
+      if (track?.album?.images?.length > 0) {
+        const img = track.album.images.find((i: any) => i.width === 300) || track.album.images[0];
+        results[key] = img.url;
+      }
+    } catch {}
+  });
+
+  await Promise.all(lookups);
+  return results;
+}
+
 function getAlbumArt(
   images: { url: string; width: number; height: number }[]
 ): string | undefined {

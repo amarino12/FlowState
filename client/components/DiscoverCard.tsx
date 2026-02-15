@@ -83,7 +83,7 @@ export function DiscoverCard({
         ]}
       >
         <Image
-          source={require("../../assets/images/default-playlist-cover.png")}
+          source={song.artworkUrl ? { uri: song.artworkUrl } : require("../../assets/images/default-playlist-cover.png")}
           style={styles.artwork}
         />
         <View style={styles.content}>

@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect, useRef } from "react";
 import { StyleSheet, View, FlatList, RefreshControl, Modal, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -14,6 +14,7 @@ import { Card } from "@/components/Card";
 import { useTheme } from "@/hooks/useTheme";
 import { usePlayer } from "@/contexts/PlayerContext";
 import { usePlaylists } from "@/contexts/PlaylistContext";
+import { getApiUrl } from "@/lib/query-client";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { DiscoverSong, Song, Playlist } from "@/types/music";
 
@@ -40,14 +41,64 @@ export default function DiscoverScreen() {
   const [addedSongs, setAddedSongs] = useState<Set<string>>(new Set());
   const [selectedSong, setSelectedSong] = useState<DiscoverSong | null>(null);
   const [showPlaylistPicker, setShowPlaylistPicker] = useState(false);
+  const artworkCache = useRef<Record<string, string>>({});
+
+  const fetchArtwork = useCallback(async (songList: DiscoverSong[]) => {
+    const songsNeedingArt = songList.filter(s => {
+      const key = `${s.title}|||${s.artist}`;
+      return !s.artworkUrl && !artworkCache.current[key];
+    });
+    if (songsNeedingArt.length === 0) {
+      const updated = songList.map(s => {
+        const key = `${s.title}|||${s.artist}`;
+        return artworkCache.current[key] ? { ...s, artworkUrl: artworkCache.current[key] } : s;
+      });
+      if (updated.some((s, i) => s.artworkUrl !== songList[i].artworkUrl)) {
+        setSongs(updated);
+      }
+      return;
+    }
+
+    try {
+      const baseUrl = getApiUrl();
+      const url = new URL("/api/artwork/lookup", baseUrl);
+      const res = await fetch(url.toString(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          songs: songsNeedingArt.map(s => ({ title: s.title, artist: s.artist })),
+        }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const artwork: Record<string, string> = data.artwork || {};
+
+      Object.assign(artworkCache.current, artwork);
+
+      setSongs(prev =>
+        prev.map(s => {
+          const key = `${s.title}|||${s.artist}`;
+          return artwork[key] ? { ...s, artworkUrl: artwork[key] } : s;
+        })
+      );
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    if (songs.length > 0) {
+      fetchArtwork(songs);
+    }
+  }, [songs.length]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     setTimeout(() => {
-      setSongs(buildRecommendations());
+      const newSongs = buildRecommendations();
+      setSongs(newSongs);
+      fetchArtwork(newSongs);
       setRefreshing(false);
     }, 500);
-  }, [buildRecommendations]);
+  }, [buildRecommendations, fetchArtwork]);
 
   const handleSongPress = (song: DiscoverSong) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);

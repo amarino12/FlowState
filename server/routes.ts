@@ -21,6 +21,8 @@ import {
   fetchPlaylistTracks as fetchSpotifyTracks,
   fetchUserSavedTracks,
   searchTracks as searchSpotifyTracks,
+  getClientCredentialsToken,
+  lookupArtwork,
 } from "./spotify";
 
 const JWT_SECRET = process.env.SESSION_SECRET || "flowstate-secret-key";
@@ -751,6 +753,26 @@ else{window.location.href='/?spotify_code=${code}';}
     } catch (error: any) {
       console.error("Spotify search error:", error);
       res.status(500).json({ message: error.message || "Search failed" });
+    }
+  });
+
+  app.post("/api/artwork/lookup", async (req, res) => {
+    try {
+      const { songs } = req.body;
+      if (!songs || !Array.isArray(songs)) {
+        return res.status(400).json({ message: "Missing songs array" });
+      }
+
+      const token = await getClientCredentialsToken();
+      if (!token) {
+        return res.status(503).json({ message: "Spotify not configured" });
+      }
+
+      const artwork = await lookupArtwork(token, songs);
+      res.json({ artwork });
+    } catch (error: any) {
+      console.error("Artwork lookup error:", error);
+      res.status(500).json({ message: error.message || "Artwork lookup failed" });
     }
   });
 

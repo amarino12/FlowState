@@ -75,7 +75,7 @@ export function SongItem({
       
       {showArtwork ? (
         <Image
-          source={require("../../assets/images/default-playlist-cover.png")}
+          source={song.artworkUrl ? { uri: song.artworkUrl } : require("../../assets/images/default-playlist-cover.png")}
           style={styles.artwork}
         />
       ) : null}
