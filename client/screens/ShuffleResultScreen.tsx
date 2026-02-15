@@ -13,7 +13,7 @@ import { SongItem } from "@/components/SongItem";
 import { useTheme } from "@/hooks/useTheme";
 import { usePlayer } from "@/contexts/PlayerContext";
 import { usePlaylists } from "@/contexts/PlaylistContext";
-import { Spacing, Colors, BorderRadius } from "@/constants/theme";
+import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { smartShuffle } from "@/data/mockData";
 import { Song } from "@/types/music";
@@ -78,8 +78,8 @@ export default function ShuffleResultScreen() {
 
   const renderHeader = () => (
     <Animated.View entering={FadeIn.duration(400)} style={styles.header}>
-      <View style={[styles.successIcon, { backgroundColor: Colors.dark.primary + "20" }]}>
-        <Feather name="check-circle" size={40} color={Colors.dark.primary} />
+      <View style={[styles.successIcon, { backgroundColor: theme.primary + "20" }]}>
+        <Feather name="check-circle" size={40} color={theme.primary} />
       </View>
       <ThemedText type="h3" style={styles.title}>
         Shuffled!

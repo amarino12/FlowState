@@ -11,7 +11,8 @@ import DiscoverStackNavigator from "@/navigation/DiscoverStackNavigator";
 import ProfileStackNavigator from "@/navigation/ProfileStackNavigator";
 import NowPlayingBar from "@/components/NowPlayingBar";
 import { usePlayer } from "@/contexts/PlayerContext";
-import { Colors, Spacing } from "@/constants/theme";
+import { useTheme } from "@/hooks/useTheme";
+import { Spacing } from "@/constants/theme";
 
 export type MainTabParamList = {
   HomeTab: undefined;
@@ -27,6 +28,7 @@ const TAB_BAR_HEIGHT = 49;
 export default function MainTabNavigator() {
   const { playerState } = usePlayer();
   const insets = useSafeAreaInsets();
+  const { theme, isDark } = useTheme();
   
   const tabBarTotalHeight = TAB_BAR_HEIGHT + insets.bottom;
   const nowPlayingOffset = tabBarTotalHeight + Spacing.sm;
@@ -36,14 +38,14 @@ export default function MainTabNavigator() {
       <Tab.Navigator
         initialRouteName="HomeTab"
         screenOptions={{
-          tabBarActiveTintColor: Colors.dark.primary,
-          tabBarInactiveTintColor: Colors.dark.tabIconDefault,
+          tabBarActiveTintColor: theme.primary,
+          tabBarInactiveTintColor: theme.tabIconDefault,
           tabBarStyle: {
             position: "absolute",
             backgroundColor: Platform.select({
               ios: "transparent",
-              android: Colors.dark.backgroundRoot,
-              web: Colors.dark.backgroundRoot,
+              android: theme.backgroundRoot,
+              web: theme.backgroundRoot,
             }),
             borderTopWidth: 0,
             borderTopColor: "transparent",
@@ -54,7 +56,7 @@ export default function MainTabNavigator() {
             Platform.OS === "ios" ? (
               <BlurView
                 intensity={100}
-                tint="dark"
+                tint={isDark ? "dark" : "light"}
                 style={StyleSheet.absoluteFill}
               />
             ) : null,

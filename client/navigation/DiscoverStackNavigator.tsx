@@ -3,7 +3,7 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 
 import DiscoverScreen from "@/screens/DiscoverScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
-import { Colors } from "@/constants/theme";
+import { useTheme } from "@/hooks/useTheme";
 
 export type DiscoverStackParamList = {
   Discover: undefined;
@@ -13,16 +13,17 @@ const Stack = createNativeStackNavigator<DiscoverStackParamList>();
 
 export default function DiscoverStackNavigator() {
   const screenOptions = useScreenOptions();
+  const { theme } = useTheme();
 
   return (
     <Stack.Navigator
       screenOptions={{
         ...screenOptions,
         headerStyle: {
-          backgroundColor: Colors.dark.backgroundRoot,
+          backgroundColor: theme.backgroundRoot,
         },
         contentStyle: {
-          backgroundColor: Colors.dark.backgroundRoot,
+          backgroundColor: theme.backgroundRoot,
         },
       }}
     >

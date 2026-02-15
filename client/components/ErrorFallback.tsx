@@ -12,7 +12,8 @@ import {
 import { Feather } from "@expo/vector-icons";
 import { ThemedView } from "@/components/ThemedView";
 import { ThemedText } from "@/components/ThemedText";
-import { Colors, Spacing, BorderRadius, Fonts } from "@/constants/theme";
+import { useTheme } from "@/hooks/useTheme";
+import { Spacing, BorderRadius, Fonts } from "@/constants/theme";
 
 export type ErrorFallbackProps = {
   error: Error;
@@ -20,6 +21,7 @@ export type ErrorFallbackProps = {
 };
 
 export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
+  const { theme } = useTheme();
   const [isModalVisible, setIsModalVisible] = useState(false);
 
   const handleRestart = async () => {
@@ -40,19 +42,19 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
       {__DEV__ ? (
         <Pressable
           onPress={() => setIsModalVisible(true)}
           style={({ pressed }) => [
             styles.topButton,
             {
-              backgroundColor: Colors.dark.backgroundDefault,
+              backgroundColor: theme.backgroundDefault,
               opacity: pressed ? 0.8 : 1,
             },
           ]}
         >
-          <Feather name="alert-circle" size={20} color={Colors.dark.text} />
+          <Feather name="alert-circle" size={20} color={theme.text} />
         </Pressable>
       ) : null}
 
@@ -63,11 +65,11 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
           resizeMode="contain"
         />
         
-        <ThemedText type="h3" style={styles.title}>
+        <ThemedText type="h3" style={[styles.title, { color: theme.text }]}>
           Oops! Something went wrong
         </ThemedText>
 
-        <ThemedText type="body" style={styles.message}>
+        <ThemedText type="body" style={[styles.message, { color: theme.textSecondary }]}>
           FlowState hit a wrong note. Let's get you back on track.
         </ThemedText>
 
@@ -76,7 +78,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
           style={({ pressed }) => [
             styles.button,
             {
-              backgroundColor: Colors.dark.primary,
+              backgroundColor: theme.primary,
               opacity: pressed ? 0.9 : 1,
               transform: [{ scale: pressed ? 0.98 : 1 }],
             },
@@ -84,7 +86,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
         >
           <ThemedText
             type="body"
-            style={[styles.buttonText, { color: Colors.dark.buttonText }]}
+            style={[styles.buttonText, { color: theme.buttonText }]}
           >
             Restart FlowState
           </ThemedText>
@@ -99,9 +101,9 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
           onRequestClose={() => setIsModalVisible(false)}
         >
           <View style={styles.modalOverlay}>
-            <View style={styles.modalContainer}>
-              <View style={styles.modalHeader}>
-                <ThemedText type="h3" style={styles.modalTitle}>
+            <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot }]}>
+              <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
+                <ThemedText type="h3" style={[styles.modalTitle, { color: theme.text }]}>
                   Error Details
                 </ThemedText>
                 <Pressable
@@ -111,7 +113,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
                     { opacity: pressed ? 0.6 : 1 },
                   ]}
                 >
-                  <Feather name="x" size={24} color={Colors.dark.text} />
+                  <Feather name="x" size={24} color={theme.text} />
                 </Pressable>
               </View>
 
@@ -120,12 +122,12 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
                 contentContainerStyle={styles.modalScrollContent}
                 showsVerticalScrollIndicator
               >
-                <View style={styles.errorContainer}>
+                <View style={[styles.errorContainer, { backgroundColor: theme.backgroundDefault }]}>
                   <Text
                     style={[
                       styles.errorText,
                       {
-                        color: Colors.dark.text,
+                        color: theme.text,
                       },
                     ]}
                     selectable
@@ -150,7 +152,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     padding: Spacing["2xl"],
-    backgroundColor: Colors.dark.backgroundRoot,
   },
   content: {
     alignItems: "center",
@@ -167,13 +168,11 @@ const styles = StyleSheet.create({
   title: {
     textAlign: "center",
     lineHeight: 40,
-    color: Colors.dark.text,
   },
   message: {
     textAlign: "center",
     opacity: 0.7,
     lineHeight: 24,
-    color: Colors.dark.textSecondary,
     marginBottom: Spacing.md,
   },
   topButton: {
@@ -209,7 +208,6 @@ const styles = StyleSheet.create({
     height: "90%",
     borderTopLeftRadius: BorderRadius.lg,
     borderTopRightRadius: BorderRadius.lg,
-    backgroundColor: Colors.dark.backgroundRoot,
   },
   modalHeader: {
     flexDirection: "row",
@@ -219,11 +217,9 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.lg,
     paddingBottom: Spacing.md,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.dark.border,
   },
   modalTitle: {
     fontWeight: "600",
-    color: Colors.dark.text,
   },
   closeButton: {
     padding: Spacing.xs,
@@ -239,7 +235,6 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.md,
     overflow: "hidden",
     padding: Spacing.lg,
-    backgroundColor: Colors.dark.backgroundDefault,
   },
   errorText: {
     fontSize: 12,

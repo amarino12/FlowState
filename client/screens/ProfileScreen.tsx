@@ -15,7 +15,7 @@ import { Card } from "@/components/Card";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePlaylists } from "@/contexts/PlaylistContext";
-import { Spacing, Colors, BorderRadius } from "@/constants/theme";
+import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -105,7 +105,7 @@ export default function ProfileScreen() {
             }
             style={styles.avatar}
           />
-          <View style={[styles.editBadge, { backgroundColor: Colors.dark.primary }]}>
+          <View style={[styles.editBadge, { backgroundColor: theme.primary }]}>
             <Feather name="edit-2" size={12} color={theme.buttonText} />
           </View>
         </AnimatedPressable>
@@ -162,7 +162,7 @@ export default function ProfileScreen() {
                     { backgroundColor: theme.backgroundSecondary },
                   ]}
                 >
-                  <ThemedText type="small" style={{ color: Colors.dark.primary }}>
+                  <ThemedText type="small" style={{ color: theme.primary }}>
                     {index + 1}
                   </ThemedText>
                 </View>
@@ -194,7 +194,7 @@ export default function ProfileScreen() {
                 { backgroundColor: theme.backgroundSecondary },
               ]}
             >
-              <Feather name="edit-2" size={20} color={Colors.dark.primary} />
+              <Feather name="edit-2" size={20} color={theme.primary} />
             </View>
             <ThemedText type="body">Edit Profile</ThemedText>
             <Feather
@@ -218,7 +218,7 @@ export default function ProfileScreen() {
                 { backgroundColor: theme.backgroundSecondary },
               ]}
             >
-              <Feather name="settings" size={20} color={Colors.dark.primary} />
+              <Feather name="settings" size={20} color={theme.primary} />
             </View>
             <ThemedText type="body">Settings</ThemedText>
             <Feather
@@ -242,9 +242,9 @@ export default function ProfileScreen() {
                 { backgroundColor: 'rgba(239, 68, 68, 0.15)' },
               ]}
             >
-              <Feather name="log-out" size={20} color={Colors.dark.error} />
+              <Feather name="log-out" size={20} color={theme.error} />
             </View>
-            <ThemedText type="body" style={{ color: Colors.dark.error }}>Sign Out</ThemedText>
+            <ThemedText type="body" style={{ color: theme.error }}>Sign Out</ThemedText>
             <Feather
               name="chevron-right"
               size={20}

@@ -10,7 +10,8 @@ import Animated, {
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
-import { Colors, Spacing, Shadows } from "@/constants/theme";
+import { useTheme } from "@/hooks/useTheme";
+import { Spacing, Shadows } from "@/constants/theme";
 
 interface FloatingShuffleButtonProps {
   onPress: () => void;
@@ -29,6 +30,7 @@ export function FloatingShuffleButton({
   onPress,
   disabled = false,
 }: FloatingShuffleButtonProps) {
+  const { theme } = useTheme();
   const scale = useSharedValue(1);
   const rotation = useSharedValue(0);
 
@@ -78,7 +80,7 @@ export function FloatingShuffleButton({
           disabled && styles.disabled,
         ]}
       >
-        <Feather name="shuffle" size={28} color={Colors.dark.buttonText} />
+        <Feather name="shuffle" size={28} color={theme.buttonText} />
       </AnimatedPressable>
     </View>
   );
@@ -97,7 +99,7 @@ const styles = StyleSheet.create({
     width: Spacing.floatingButtonSize,
     height: Spacing.floatingButtonSize,
     borderRadius: Spacing.floatingButtonSize / 2,
-    backgroundColor: Colors.dark.primary,
+    backgroundColor: "#A855F7",
     alignItems: "center",
     justifyContent: "center",
     ...Shadows.floating,

@@ -10,7 +10,7 @@ import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
-import { BorderRadius, Spacing, Colors } from "@/constants/theme";
+import { BorderRadius, Spacing } from "@/constants/theme";
 
 interface ButtonProps {
   onPress?: () => void;
@@ -72,13 +72,13 @@ export function Button({
     if (disabled) return theme.backgroundSecondary;
     switch (variant) {
       case "primary":
-        return Colors.dark.primary;
+        return theme.primary;
       case "secondary":
         return theme.backgroundSecondary;
       case "ghost":
         return "transparent";
       default:
-        return Colors.dark.primary;
+        return theme.primary;
     }
   };
 

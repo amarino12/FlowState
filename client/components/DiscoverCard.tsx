@@ -11,7 +11,7 @@ import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
-import { Spacing, BorderRadius, Colors } from "@/constants/theme";
+import { Spacing, BorderRadius } from "@/constants/theme";
 import { DiscoverSong } from "@/types/music";
 import { formatDuration } from "@/data/mockData";
 
@@ -95,8 +95,8 @@ export function DiscoverCard({
               {song.artist}
             </ThemedText>
             <View style={styles.matchRow}>
-              <Feather name="zap" size={12} color={Colors.dark.primary} />
-              <ThemedText type="caption" style={{ color: Colors.dark.primary }}>
+              <Feather name="zap" size={12} color={theme.primary} />
+              <ThemedText type="caption" style={{ color: theme.primary }}>
                 {song.matchReason}
               </ThemedText>
             </View>
@@ -118,7 +118,7 @@ export function DiscoverCard({
               <Feather 
                 name={isAdded ? "check" : "plus"} 
                 size={20} 
-                color={isAdded ? "#fff" : Colors.dark.primary} 
+                color={isAdded ? "#fff" : theme.primary} 
               />
             </AnimatedPressable>
           </View>
@@ -166,6 +166,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   addedButton: {
-    backgroundColor: Colors.dark.primary,
+    backgroundColor: "#A855F7",
   },
 });

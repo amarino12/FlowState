@@ -8,7 +8,7 @@ import * as Haptics from "expo-haptics";
 
 import PlaylistsScreen from "@/screens/PlaylistsScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
-import { Colors } from "@/constants/theme";
+import { useTheme } from "@/hooks/useTheme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 export type PlaylistsStackParamList = {
@@ -19,6 +19,7 @@ const Stack = createNativeStackNavigator<PlaylistsStackParamList>();
 
 function AddPlaylistButton() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { theme } = useTheme();
 
   const handlePress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -27,23 +28,24 @@ function AddPlaylistButton() {
 
   return (
     <HeaderButton onPress={handlePress}>
-      <Feather name="plus" size={22} color={Colors.dark.primary} />
+      <Feather name="plus" size={22} color={theme.primary} />
     </HeaderButton>
   );
 }
 
 export default function PlaylistsStackNavigator() {
   const screenOptions = useScreenOptions();
+  const { theme } = useTheme();
 
   return (
     <Stack.Navigator
       screenOptions={{
         ...screenOptions,
         headerStyle: {
-          backgroundColor: Colors.dark.backgroundRoot,
+          backgroundColor: theme.backgroundRoot,
         },
         contentStyle: {
-          backgroundColor: Colors.dark.backgroundRoot,
+          backgroundColor: theme.backgroundRoot,
         },
       }}
     >

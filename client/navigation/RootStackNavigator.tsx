@@ -14,7 +14,7 @@ import NowPlayingScreen from "@/screens/NowPlayingScreen";
 import LoginScreen from "@/screens/LoginScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import { useAuth } from "@/contexts/AuthContext";
-import { Colors } from "@/constants/theme";
+import { useTheme } from "@/hooks/useTheme";
 
 export type RootStackParamList = {
   Login: undefined;
@@ -32,17 +32,18 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 export default function RootStackNavigator() {
   const screenOptions = useScreenOptions({ transparent: false });
   const { isAuthenticated } = useAuth();
+  const { theme } = useTheme();
 
   return (
     <Stack.Navigator
       screenOptions={{
         ...screenOptions,
         headerStyle: {
-          backgroundColor: Colors.dark.backgroundRoot,
+          backgroundColor: theme.backgroundRoot,
         },
-        headerTintColor: Colors.dark.text,
+        headerTintColor: theme.text,
         contentStyle: {
-          backgroundColor: Colors.dark.backgroundRoot,
+          backgroundColor: theme.backgroundRoot,
         },
       }}
     >
@@ -67,7 +68,7 @@ export default function RootStackNavigator() {
               headerTransparent: false,
               headerLeft: () => (
                 <HeaderButton onPress={() => navigation.goBack()}>
-                  <Feather name="chevron-left" size={24} color={Colors.dark.text} />
+                  <Feather name="chevron-left" size={24} color={theme.text} />
                 </HeaderButton>
               ),
             })}
@@ -90,7 +91,7 @@ export default function RootStackNavigator() {
               presentation: "modal",
               headerLeft: () => (
                 <HeaderButton onPress={() => navigation.goBack()}>
-                  <Feather name="chevron-left" size={24} color={Colors.dark.text} />
+                  <Feather name="chevron-left" size={24} color={theme.text} />
                 </HeaderButton>
               ),
             })}

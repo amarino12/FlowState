@@ -5,7 +5,7 @@ import { Feather } from "@expo/vector-icons";
 
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
-import { Spacing, BorderRadius, Colors } from "@/constants/theme";
+import { Spacing, BorderRadius } from "@/constants/theme";
 
 interface StatCardProps {
   icon: keyof typeof Feather.glyphMap;
@@ -23,7 +23,7 @@ export function StatCard({ icon, label, value, index = 0 }: StatCardProps) {
       style={[styles.container, { backgroundColor: theme.backgroundDefault }]}
     >
       <View style={[styles.iconContainer, { backgroundColor: theme.backgroundSecondary }]}>
-        <Feather name={icon} size={20} color={Colors.dark.primary} />
+        <Feather name={icon} size={20} color={theme.primary} />
       </View>
       <ThemedText type="display" style={styles.value}>
         {value}

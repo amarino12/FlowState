@@ -13,7 +13,7 @@ import { SongItem } from "@/components/SongItem";
 import { useTheme } from "@/hooks/useTheme";
 import { usePlayer } from "@/contexts/PlayerContext";
 import { usePlaylists } from "@/contexts/PlaylistContext";
-import { Spacing, Colors, BorderRadius } from "@/constants/theme";
+import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { smartShuffle } from "@/data/mockData";
 import { Song } from "@/types/music";
@@ -131,7 +131,7 @@ export default function PlaylistDetailScreen() {
         <View style={styles.shuffleTracker}>
           <View style={styles.shuffleTrackerRow}>
             <View style={styles.shuffleTrackerIcon}>
-              <Feather name="repeat" size={20} color={Colors.dark.primary} />
+              <Feather name="repeat" size={20} color={theme.primary} />
             </View>
             <View style={styles.shuffleTrackerContent}>
               <ThemedText type="small" style={styles.shuffleTrackerTitle}>
@@ -183,8 +183,8 @@ export default function PlaylistDetailScreen() {
       </Button>
       <View style={styles.actionRow}>
         <Pressable onPress={handleDeletePlaylist} style={styles.deleteButton}>
-          <Feather name="trash-2" size={16} color={Colors.dark.error} />
-          <ThemedText type="small" style={{ color: Colors.dark.error, marginLeft: Spacing.xs }}>
+          <Feather name="trash-2" size={16} color={theme.error} />
+          <ThemedText type="small" style={{ color: theme.error, marginLeft: Spacing.xs }}>
             Delete Playlist
           </ThemedText>
         </Pressable>
@@ -248,7 +248,7 @@ export default function PlaylistDetailScreen() {
               </Pressable>
               <Pressable
                 testID="button-confirm-delete"
-                style={[styles.modalButton, { backgroundColor: Colors.dark.error }]}
+                style={[styles.modalButton, { backgroundColor: theme.error }]}
                 onPress={confirmDeletePlaylist}
               >
                 <ThemedText type="body" style={{ fontWeight: "600", color: "#fff" }}>Delete</ThemedText>
@@ -299,7 +299,7 @@ const styles = StyleSheet.create({
     width: 4,
     height: 4,
     borderRadius: 2,
-    backgroundColor: Colors.dark.textSecondary,
+    backgroundColor: "#B3B3B3",
     marginHorizontal: Spacing.sm,
   },
   shuffleButton: {
@@ -358,7 +358,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   shuffleTrackerTitle: {
-    color: Colors.dark.textSecondary,
+    color: "#B3B3B3",
     marginBottom: 2,
     textTransform: "uppercase",
     letterSpacing: 0.5,
@@ -369,7 +369,7 @@ const styles = StyleSheet.create({
     alignItems: "baseline",
   },
   shuffleCountNumber: {
-    color: Colors.dark.primary,
+    color: "#A855F7",
     fontWeight: "700",
   },
   shuffleCountLabel: {
@@ -390,7 +390,7 @@ const styles = StyleSheet.create({
   progressFill: {
     height: "100%",
     borderRadius: 3,
-    backgroundColor: Colors.dark.primary,
+    backgroundColor: "#A855F7",
   },
   progressPercent: {
     width: 45,
@@ -403,12 +403,12 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.xs,
   },
   infiniteSymbol: {
-    color: Colors.dark.primary,
+    color: "#A855F7",
     fontSize: 20,
     fontWeight: "700",
   },
   infiniteText: {
-    color: Colors.dark.primary,
+    color: "#A855F7",
     marginLeft: Spacing.sm,
   },
   modalOverlay: {

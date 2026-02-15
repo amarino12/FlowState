@@ -84,13 +84,13 @@ export function SettingsRow({
         <Feather
           name={icon}
           size={18}
-          color={destructive ? Colors.dark.error : Colors.dark.primary}
+          color={destructive ? theme.error : theme.primary}
         />
       </View>
       <View style={styles.content}>
         <ThemedText
           type="body"
-          style={destructive ? { color: Colors.dark.error } : undefined}
+          style={destructive ? { color: theme.error } : undefined}
         >
           {label}
         </ThemedText>
@@ -109,7 +109,7 @@ export function SettingsRow({
         <Switch
           value={toggleValue}
           onValueChange={handleToggle}
-          trackColor={{ false: theme.backgroundSecondary, true: Colors.dark.primary }}
+          trackColor={{ false: theme.backgroundSecondary, true: theme.primary }}
           thumbColor={theme.text}
         />
       ) : null}

@@ -2,7 +2,8 @@ import React from "react";
 import { View, StyleSheet, Image } from "react-native";
 
 import { ThemedText } from "@/components/ThemedText";
-import { Spacing, Colors } from "@/constants/theme";
+import { useTheme } from "@/hooks/useTheme";
+import { Spacing } from "@/constants/theme";
 
 interface HeaderTitleProps {
   title: string;
@@ -10,6 +11,8 @@ interface HeaderTitleProps {
 }
 
 export function HeaderTitle({ title, showIcon = true }: HeaderTitleProps) {
+  const { theme } = useTheme();
+
   return (
     <View style={styles.container}>
       {showIcon ? (
@@ -19,7 +22,7 @@ export function HeaderTitle({ title, showIcon = true }: HeaderTitleProps) {
           resizeMode="contain"
         />
       ) : null}
-      <ThemedText type="headline" style={styles.title}>
+      <ThemedText type="headline" style={[styles.title, { color: theme.text }]}>
         {title}
       </ThemedText>
     </View>
@@ -37,7 +40,5 @@ const styles = StyleSheet.create({
     height: 28,
     marginRight: Spacing.sm,
   },
-  title: {
-    color: Colors.dark.text,
-  },
+  title: {},
 });

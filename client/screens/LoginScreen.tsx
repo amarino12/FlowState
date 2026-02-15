@@ -20,12 +20,14 @@ import { Image } from 'expo-image';
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { useAuth } from '@/contexts/AuthContext';
-import { Colors, Spacing, BorderRadius, Typography } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { Spacing, BorderRadius, Typography } from '@/constants/theme';
 
 type AuthMode = 'login' | 'register';
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
+  const { theme } = useTheme();
   const { login, register, loginWithGoogle, loginWithApple, continueAsGuest } = useAuth();
   
   const [mode, setMode] = useState<AuthMode>('login');
@@ -135,7 +137,7 @@ export default function LoginScreen() {
           <Animated.View entering={FadeInDown.delay(200).springify()} style={styles.form}>
             {error ? (
               <View style={styles.errorContainer}>
-                <Feather name="alert-circle" size={16} color={Colors.dark.error} />
+                <Feather name="alert-circle" size={16} color={theme.error} />
                 <ThemedText type="small" style={styles.errorText}>
                   {error}
                 </ThemedText>
@@ -143,12 +145,12 @@ export default function LoginScreen() {
             ) : null}
 
             {mode === 'register' ? (
-              <View style={styles.inputContainer}>
-                <Feather name="user" size={20} color={Colors.dark.textSecondary} style={styles.inputIcon} />
+              <View style={[styles.inputContainer, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+                <Feather name="user" size={20} color={theme.textSecondary} style={styles.inputIcon} />
                 <TextInput
-                  style={styles.input}
+                  style={[styles.input, { color: theme.text }]}
                   placeholder="Full Name"
-                  placeholderTextColor={Colors.dark.textSecondary}
+                  placeholderTextColor={theme.textSecondary}
                   value={displayName}
                   onChangeText={setDisplayName}
                   autoCapitalize="words"
@@ -157,12 +159,12 @@ export default function LoginScreen() {
               </View>
             ) : null}
 
-            <View style={styles.inputContainer}>
-              <Feather name="mail" size={20} color={Colors.dark.textSecondary} style={styles.inputIcon} />
+            <View style={[styles.inputContainer, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+              <Feather name="mail" size={20} color={theme.textSecondary} style={styles.inputIcon} />
               <TextInput
-                style={styles.input}
+                style={[styles.input, { color: theme.text }]}
                 placeholder="Email"
-                placeholderTextColor={Colors.dark.textSecondary}
+                placeholderTextColor={theme.textSecondary}
                 value={email}
                 onChangeText={setEmail}
                 keyboardType="email-address"
@@ -172,12 +174,12 @@ export default function LoginScreen() {
               />
             </View>
 
-            <View style={styles.inputContainer}>
-              <Feather name="lock" size={20} color={Colors.dark.textSecondary} style={styles.inputIcon} />
+            <View style={[styles.inputContainer, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+              <Feather name="lock" size={20} color={theme.textSecondary} style={styles.inputIcon} />
               <TextInput
-                style={styles.input}
+                style={[styles.input, { color: theme.text }]}
                 placeholder="Password"
-                placeholderTextColor={Colors.dark.textSecondary}
+                placeholderTextColor={theme.textSecondary}
                 value={password}
                 onChangeText={setPassword}
                 secureTextEntry={!showPassword}
@@ -188,21 +190,21 @@ export default function LoginScreen() {
                 <Feather
                   name={showPassword ? 'eye-off' : 'eye'}
                   size={20}
-                  color={Colors.dark.textSecondary}
+                  color={theme.textSecondary}
                 />
               </Pressable>
             </View>
 
             <Pressable
-              style={[styles.submitButton, isLoading && styles.submitButtonDisabled]}
+              style={[styles.submitButton, { backgroundColor: theme.primary }, isLoading && styles.submitButtonDisabled]}
               onPress={handleSubmit}
               disabled={isLoading}
               testID="button-submit"
             >
               {isLoading ? (
-                <ActivityIndicator color={Colors.dark.buttonText} />
+                <ActivityIndicator color={theme.buttonText} />
               ) : (
-                <ThemedText type="body" style={styles.submitButtonText}>
+                <ThemedText type="body" style={[styles.submitButtonText, { color: theme.buttonText }]}>
                   {mode === 'login' ? 'Sign In' : 'Create Account'}
                 </ThemedText>
               )}
@@ -228,7 +230,7 @@ export default function LoginScreen() {
               />
             ) : null}
 
-            <Pressable style={styles.socialButton} onPress={handleGoogleSignIn} testID="button-google">
+            <Pressable style={[styles.socialButton, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]} onPress={handleGoogleSignIn} testID="button-google">
               <View style={styles.googleIconContainer}>
                 <ThemedText style={styles.googleIcon}>G</ThemedText>
               </View>
@@ -244,7 +246,7 @@ export default function LoginScreen() {
               onPress={continueAsGuest}
               testID="button-guest"
             >
-              <Feather name="user" size={20} color={Colors.dark.textSecondary} />
+              <Feather name="user" size={20} color={theme.textSecondary} />
               <ThemedText type="body" secondary>
                 Continue as Guest
               </ThemedText>
@@ -256,7 +258,7 @@ export default function LoginScreen() {
               {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}
             </ThemedText>
             <Pressable onPress={toggleMode} testID="button-toggle-mode">
-              <ThemedText type="body" style={styles.linkText}>
+              <ThemedText type="body" style={[styles.linkText, { color: theme.primary }]}>
                 {mode === 'login' ? 'Sign Up' : 'Sign In'}
               </ThemedText>
             </Pressable>
@@ -270,7 +272,6 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.backgroundRoot,
   },
   keyboardView: {
     flex: 1,
@@ -307,16 +308,14 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   errorText: {
-    color: Colors.dark.error,
+    color: "#FF4D6A",
     flex: 1,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.dark.backgroundSecondary,
     borderRadius: BorderRadius.sm,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
     paddingHorizontal: Spacing.md,
     height: Spacing.inputHeight,
   },
@@ -325,7 +324,6 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    color: Colors.dark.text,
     fontSize: Typography.body.fontSize,
     fontFamily: Typography.body.fontFamily,
     height: '100%',
@@ -334,7 +332,7 @@ const styles = StyleSheet.create({
     padding: Spacing.xs,
   },
   submitButton: {
-    backgroundColor: Colors.dark.primary,
+    backgroundColor: "#A855F7",
     height: Spacing.buttonHeight,
     borderRadius: BorderRadius.sm,
     alignItems: 'center',
@@ -345,7 +343,6 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   submitButtonText: {
-    color: Colors.dark.buttonText,
     fontWeight: '600',
   },
   divider: {
@@ -356,7 +353,7 @@ const styles = StyleSheet.create({
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: Colors.dark.border,
+    backgroundColor: "rgba(255,255,255,0.15)",
   },
   dividerText: {
     paddingHorizontal: Spacing.md,
@@ -372,11 +369,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.dark.backgroundSecondary,
     height: Spacing.buttonHeight,
     borderRadius: BorderRadius.sm,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: "rgba(255,255,255,0.15)",
     gap: Spacing.md,
   },
   googleIconContainer: {
@@ -392,9 +388,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 16,
   },
-  socialButtonText: {
-    color: Colors.dark.text,
-  },
+  socialButtonText: {},
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -402,7 +396,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing['3xl'],
   },
   linkText: {
-    color: Colors.dark.primary,
+    color: "#A855F7",
     fontWeight: '600',
   },
   guestContainer: {

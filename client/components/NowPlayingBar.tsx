@@ -9,7 +9,8 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { ThemedText } from '@/components/ThemedText';
 import { usePlayer } from '@/contexts/PlayerContext';
-import { Colors, Spacing, BorderRadius } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { Spacing, BorderRadius } from '@/constants/theme';
 import { RootStackParamList } from '@/navigation/RootStackNavigator';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -23,6 +24,7 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 export default function NowPlayingBar({ bottomOffset = 0 }: NowPlayingBarProps) {
   const navigation = useNavigation<NavigationProp>();
   const { playerState, pause, resume, skipNext, skipPrevious } = usePlayer();
+  const { theme, isDark } = useTheme();
   const { currentSong, isPlaying } = playerState;
 
   if (!currentSong) {
@@ -67,8 +69,8 @@ export default function NowPlayingBar({ bottomOffset = 0 }: NowPlayingBarProps) 
         {currentSong.artworkUrl ? (
           <Image source={{ uri: currentSong.artworkUrl }} style={styles.artwork} />
         ) : (
-          <View style={[styles.artwork, styles.placeholderArtwork]}>
-            <Feather name="music" size={16} color={Colors.dark.textSecondary} />
+          <View style={[styles.artwork, { backgroundColor: theme.backgroundTertiary, alignItems: 'center', justifyContent: 'center' }]}>
+            <Feather name="music" size={16} color={theme.textSecondary} />
           </View>
         )}
         <View style={styles.textContainer}>
@@ -83,17 +85,17 @@ export default function NowPlayingBar({ bottomOffset = 0 }: NowPlayingBarProps) 
 
       <View style={styles.controls}>
         <Pressable onPress={handleSkipPrevious} style={styles.controlButton} testID="button-skip-previous">
-          <Feather name="skip-back" size={20} color={Colors.dark.text} />
+          <Feather name="skip-back" size={20} color={theme.text} />
         </Pressable>
-        <Pressable onPress={handlePlayPause} style={styles.playButton} testID="button-play-pause">
+        <Pressable onPress={handlePlayPause} style={[styles.playButton, { backgroundColor: theme.primary }]} testID="button-play-pause">
           <Feather
             name={isPlaying ? 'pause' : 'play'}
             size={22}
-            color={Colors.dark.buttonText}
+            color={theme.buttonText}
           />
         </Pressable>
         <Pressable onPress={handleSkipNext} style={styles.controlButton} testID="button-skip-next">
-          <Feather name="skip-forward" size={20} color={Colors.dark.text} />
+          <Feather name="skip-forward" size={20} color={theme.text} />
         </Pressable>
       </View>
     </View>
@@ -107,11 +109,11 @@ export default function NowPlayingBar({ bottomOffset = 0 }: NowPlayingBarProps) 
       testID="now-playing-bar"
     >
       {Platform.OS === 'ios' ? (
-        <BlurView intensity={80} tint="dark" style={styles.blurContainer}>
+        <BlurView intensity={80} tint={isDark ? "dark" : "light"} style={styles.blurContainer}>
           {content}
         </BlurView>
       ) : (
-        <View style={styles.solidContainer}>
+        <View style={[styles.solidContainer, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
           {content}
         </View>
       )}
@@ -131,10 +133,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   solidContainer: {
-    backgroundColor: Colors.dark.backgroundSecondary,
     borderRadius: BorderRadius.md,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
   },
   content: {
     flexDirection: 'row',
@@ -154,11 +154,7 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: BorderRadius.xs,
   },
-  placeholderArtwork: {
-    backgroundColor: Colors.dark.backgroundTertiary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  placeholderArtwork: {},
   textContainer: {
     marginLeft: Spacing.md,
     flex: 1,
@@ -178,7 +174,6 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Colors.dark.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },

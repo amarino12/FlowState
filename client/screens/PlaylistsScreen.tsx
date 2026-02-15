@@ -14,7 +14,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { PlaylistCard, ViewMode } from "@/components/PlaylistCard";
 import { useTheme } from "@/hooks/useTheme";
 import { usePlaylists } from "@/contexts/PlaylistContext";
-import { Spacing, Colors, BorderRadius } from "@/constants/theme";
+import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { Playlist } from "@/types/music";
 
@@ -157,7 +157,7 @@ export default function PlaylistsScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={Colors.dark.primary}
+              tintColor={theme.primary}
             />
           }
         />
@@ -190,7 +190,7 @@ export default function PlaylistsScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={Colors.dark.primary}
+              tintColor={theme.primary}
             />
           }
         />

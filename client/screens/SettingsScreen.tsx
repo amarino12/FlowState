@@ -13,6 +13,7 @@ import * as WebBrowser from "expo-web-browser";
 import { ThemedText } from "@/components/ThemedText";
 import { SettingsRow } from "@/components/SettingsRow";
 import { useTheme } from "@/hooks/useTheme";
+import { useThemeContext } from "@/contexts/ThemeContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAppleMusic } from "@/contexts/AppleMusicContext";
 import { useSpotify } from "@/contexts/SpotifyContext";
@@ -26,6 +27,7 @@ export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
+  const { isDark, toggleTheme } = useThemeContext();
   const navigation = useNavigation<NavigationProp>();
   const { logout } = useAuth();
   const appleMusic = useAppleMusic();
@@ -220,6 +222,20 @@ export default function SettingsScreen() {
       ]}
     >
       <Animated.View entering={FadeIn.duration(400)}>
+        <ThemedText type="caption" secondary style={styles.sectionLabel}>
+          APPEARANCE
+        </ThemedText>
+        <View style={styles.section}>
+          <SettingsRow
+            icon={isDark ? "moon" : "sun"}
+            label="Dark Mode"
+            description={isDark ? "Currently using dark theme" : "Currently using light theme"}
+            toggle
+            toggleValue={isDark}
+            onToggle={toggleTheme}
+          />
+        </View>
+
         <ThemedText type="caption" secondary style={styles.sectionLabel}>
           NOTIFICATIONS
         </ThemedText>

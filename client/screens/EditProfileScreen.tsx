@@ -12,7 +12,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
-import { Spacing, Colors, BorderRadius } from "@/constants/theme";
+import { Spacing, BorderRadius } from "@/constants/theme";
 
 export default function EditProfileScreen() {
   const insets = useSafeAreaInsets();
@@ -94,7 +94,7 @@ export default function EditProfileScreen() {
               }
               style={styles.avatar}
             />
-            <View style={[styles.editBadge, { backgroundColor: Colors.dark.primary }]}>
+            <View style={[styles.editBadge, { backgroundColor: theme.primary }]}>
               <Feather name="camera" size={14} color={theme.buttonText} />
             </View>
           </Pressable>
@@ -133,7 +133,7 @@ export default function EditProfileScreen() {
 
         {isGuest ? (
           <View style={styles.guestNotice}>
-            <Feather name="info" size={16} color={Colors.dark.primary} />
+            <Feather name="info" size={16} color={theme.primary} />
             <ThemedText type="caption" secondary style={styles.guestNoticeText}>
               Sign up to save your profile permanently
             </ThemedText>
@@ -142,7 +142,7 @@ export default function EditProfileScreen() {
 
         {errorMessage ? (
           <View style={styles.errorContainer}>
-            <Feather name="alert-circle" size={14} color={Colors.dark.error} />
+            <Feather name="alert-circle" size={14} color={theme.error} />
             <ThemedText type="caption" style={styles.errorText}>
               {errorMessage}
             </ThemedText>
@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   errorText: {
-    color: Colors.dark.error,
+    color: "#FF4D6A",
     flex: 1,
   },
   saveButton: {

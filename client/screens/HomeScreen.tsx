@@ -17,7 +17,7 @@ import { Button } from "@/components/Button";
 import { useTheme } from "@/hooks/useTheme";
 import { usePlayer } from "@/contexts/PlayerContext";
 import { usePlaylists } from "@/contexts/PlaylistContext";
-import { Spacing, Colors, BorderRadius } from "@/constants/theme";
+import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { smartShuffle } from "@/data/mockData";
 import { ShuffleHistory } from "@/types/music";
@@ -94,7 +94,7 @@ export default function HomeScreen() {
       >
         <View style={styles.quickActionContent}>
           <View style={[styles.quickActionIcon, { backgroundColor: theme.backgroundSecondary }]}>
-            <Feather name="music" size={20} color={Colors.dark.primary} />
+            <Feather name="music" size={20} color={theme.primary} />
           </View>
           <View style={styles.quickActionText}>
             <ThemedText type="headline">Your Playlists</ThemedText>
@@ -186,7 +186,7 @@ export default function HomeScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={Colors.dark.primary}
+            tintColor={theme.primary}
           />
         }
       />

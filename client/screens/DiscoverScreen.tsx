@@ -14,7 +14,7 @@ import { Card } from "@/components/Card";
 import { useTheme } from "@/hooks/useTheme";
 import { usePlayer } from "@/contexts/PlayerContext";
 import { usePlaylists } from "@/contexts/PlaylistContext";
-import { Spacing, Colors, BorderRadius } from "@/constants/theme";
+import { Spacing, BorderRadius } from "@/constants/theme";
 import { DiscoverSong, Song, Playlist } from "@/types/music";
 
 export default function DiscoverScreen() {
@@ -130,7 +130,7 @@ export default function DiscoverScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={Colors.dark.primary}
+            tintColor={theme.primary}
           />
         }
       />
@@ -181,7 +181,7 @@ export default function DiscoverScreen() {
                   >
                     <View style={styles.playlistItemContent}>
                       <View style={[styles.playlistIcon, { backgroundColor: theme.backgroundSecondary }]}>
-                        <Feather name="music" size={18} color={Colors.dark.primary} />
+                        <Feather name="music" size={18} color={theme.primary} />
                       </View>
                       <View style={styles.playlistInfo}>
                         <ThemedText type="body" numberOfLines={1}>
@@ -191,7 +191,7 @@ export default function DiscoverScreen() {
                           {item.songs.length} songs
                         </ThemedText>
                       </View>
-                      <Feather name="plus-circle" size={24} color={Colors.dark.primary} />
+                      <Feather name="plus-circle" size={24} color={theme.primary} />
                     </View>
                   </Pressable>
                 )}

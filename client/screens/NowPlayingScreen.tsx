@@ -17,7 +17,8 @@ import Animated, { FadeIn, SlideInUp } from "react-native-reanimated";
 
 import { ThemedText } from "@/components/ThemedText";
 import { usePlayer } from "@/contexts/PlayerContext";
-import { Colors, Spacing, BorderRadius } from "@/constants/theme";
+import { useTheme } from "@/hooks/useTheme";
+import { Spacing, BorderRadius } from "@/constants/theme";
 import { Song } from "@/types/music";
 
 export default function NowPlayingScreen() {
@@ -36,6 +37,7 @@ export default function NowPlayingScreen() {
     play,
   } = usePlayer();
   const { currentSong, isPlaying, queue, currentIndex, isShuffled, repeatMode } = playerState;
+  const { theme } = useTheme();
   const [showQueue, setShowQueue] = useState(false);
 
   if (!currentSong) {
@@ -103,7 +105,7 @@ export default function NowPlayingScreen() {
 
   const repeatIcon = repeatMode === "one" ? "repeat" : "repeat";
   const repeatColor =
-    repeatMode === "off" ? Colors.dark.textSecondary : Colors.dark.primary;
+    repeatMode === "off" ? theme.textSecondary : theme.primary;
 
   const formatDuration = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -115,13 +117,13 @@ export default function NowPlayingScreen() {
     const isCurrentSong = index === currentIndex;
     return (
       <Pressable
-        style={[styles.queueItem, isCurrentSong ? styles.queueItemActive : null]}
+        style={[styles.queueItem, isCurrentSong ? [styles.queueItemActive, { backgroundColor: theme.backgroundSecondary }] : null]}
         onPress={() => handleQueueSongPress(item, index)}
       >
         <View style={styles.queueItemNumber}>
           <ThemedText
             type="caption"
-            style={{ color: isCurrentSong ? Colors.dark.primary : Colors.dark.textSecondary }}
+            style={{ color: isCurrentSong ? theme.primary : theme.textSecondary }}
           >
             {index + 1}
           </ThemedText>
@@ -130,14 +132,14 @@ export default function NowPlayingScreen() {
           <Image source={{ uri: item.artworkUrl }} style={styles.queueItemArt} />
         ) : (
           <View style={[styles.queueItemArt, styles.queueItemArtPlaceholder]}>
-            <Feather name="music" size={14} color={Colors.dark.textSecondary} />
+            <Feather name="music" size={14} color={theme.textSecondary} />
           </View>
         )}
         <View style={styles.queueItemInfo}>
           <ThemedText
             type="body"
             numberOfLines={1}
-            style={isCurrentSong ? { color: Colors.dark.primary } : undefined}
+            style={isCurrentSong ? { color: theme.primary } : undefined}
           >
             {item.title}
           </ThemedText>
@@ -153,10 +155,10 @@ export default function NowPlayingScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={[styles.container, { paddingTop: insets.top, backgroundColor: theme.backgroundRoot }]}>
       <View style={styles.header}>
         <Pressable onPress={handleClose} style={styles.closeButton} testID="button-close-player">
-          <Feather name="chevron-down" size={28} color={Colors.dark.text} />
+          <Feather name="chevron-down" size={28} color={theme.text} />
         </Pressable>
         <ThemedText type="small" secondary style={styles.headerTitle}>
           NOW PLAYING
@@ -172,8 +174,8 @@ export default function NowPlayingScreen() {
           {currentSong.artworkUrl ? (
             <Image source={{ uri: currentSong.artworkUrl }} style={styles.artwork} />
           ) : (
-            <View style={[styles.artwork, styles.placeholderArtwork]}>
-              <Feather name="music" size={80} color={Colors.dark.textSecondary} />
+            <View style={[styles.artwork, styles.placeholderArtwork, { backgroundColor: theme.backgroundSecondary }]}>
+              <Feather name="music" size={80} color={theme.textSecondary} />
             </View>
           )}
         </Animated.View>
@@ -193,8 +195,8 @@ export default function NowPlayingScreen() {
         </Animated.View>
 
         <View style={styles.progressContainer}>
-          <View style={styles.progressBar}>
-            <View style={[styles.progressFill, { width: "35%" }]} />
+          <View style={[styles.progressBar, { backgroundColor: theme.backgroundTertiary }]}>
+            <View style={[styles.progressFill, { width: "35%", backgroundColor: theme.primary }]} />
           </View>
           <View style={styles.timeRow}>
             <ThemedText type="caption" secondary>
@@ -208,17 +210,17 @@ export default function NowPlayingScreen() {
 
         <Animated.View entering={SlideInUp.delay(300)} style={styles.controls}>
           <Pressable onPress={handleSkipPrevious} style={styles.controlButton} testID="button-previous">
-            <Feather name="skip-back" size={32} color={Colors.dark.text} />
+            <Feather name="skip-back" size={32} color={theme.text} />
           </Pressable>
-          <Pressable onPress={handlePlayPause} style={styles.playButton} testID="button-play">
+          <Pressable onPress={handlePlayPause} style={[styles.playButton, { backgroundColor: theme.primary }]} testID="button-play">
             <Feather
               name={isPlaying ? "pause" : "play"}
               size={36}
-              color={Colors.dark.buttonText}
+              color={theme.buttonText}
             />
           </Pressable>
           <Pressable onPress={handleSkipNext} style={styles.controlButton} testID="button-next">
-            <Feather name="skip-forward" size={32} color={Colors.dark.text} />
+            <Feather name="skip-forward" size={32} color={theme.text} />
           </Pressable>
         </Animated.View>
 
@@ -227,28 +229,28 @@ export default function NowPlayingScreen() {
             <Feather
               name="shuffle"
               size={22}
-              color={isShuffled ? Colors.dark.primary : Colors.dark.textSecondary}
+              color={isShuffled ? theme.primary : theme.textSecondary}
             />
-            {isShuffled ? <View style={styles.activeIndicator} /> : null}
+            {isShuffled ? <View style={[styles.activeIndicator, { backgroundColor: theme.primary }]} /> : null}
           </Pressable>
           <Pressable onPress={handleRepeat} style={styles.extraButton} testID="button-repeat">
             <Feather name={repeatIcon} size={22} color={repeatColor} />
             {repeatMode === "one" ? (
-              <View style={styles.repeatOneBadge}>
-                <ThemedText type="caption" style={styles.repeatOneText}>1</ThemedText>
+              <View style={[styles.repeatOneBadge, { backgroundColor: theme.primary }]}>
+                <ThemedText type="caption" style={[styles.repeatOneText, { color: theme.buttonText }]}>1</ThemedText>
               </View>
             ) : null}
-            {repeatMode !== "off" ? <View style={styles.activeIndicator} /> : null}
+            {repeatMode !== "off" ? <View style={[styles.activeIndicator, { backgroundColor: theme.primary }]} /> : null}
           </Pressable>
           <Pressable onPress={handleLike} style={styles.extraButton} testID="button-like">
             <Feather
               name={liked ? "heart" : "heart"}
               size={22}
-              color={liked ? Colors.dark.primary : Colors.dark.textSecondary}
+              color={liked ? theme.primary : theme.textSecondary}
             />
           </Pressable>
           <Pressable onPress={handleToggleQueue} style={styles.extraButton} testID="button-queue">
-            <Feather name="list" size={22} color={Colors.dark.textSecondary} />
+            <Feather name="list" size={22} color={theme.textSecondary} />
           </Pressable>
         </View>
 
@@ -269,11 +271,11 @@ export default function NowPlayingScreen() {
         presentationStyle="pageSheet"
         onRequestClose={() => setShowQueue(false)}
       >
-        <View style={[styles.queueModal, { paddingTop: insets.top }]}>
+        <View style={[styles.queueModal, { paddingTop: insets.top, backgroundColor: theme.backgroundRoot }]}>
           <View style={styles.queueHeader}>
             <ThemedText type="h3">Queue</ThemedText>
             <Pressable onPress={() => setShowQueue(false)} style={styles.closeButton}>
-              <Feather name="x" size={24} color={Colors.dark.text} />
+              <Feather name="x" size={24} color={theme.text} />
             </Pressable>
           </View>
           <ThemedText type="caption" secondary style={styles.queueSubtitle}>
@@ -296,7 +298,6 @@ export default function NowPlayingScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.backgroundRoot,
   },
   header: {
     flexDirection: "row",
@@ -330,7 +331,6 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
   },
   placeholderArtwork: {
-    backgroundColor: Colors.dark.backgroundSecondary,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -356,13 +356,11 @@ const styles = StyleSheet.create({
   },
   progressBar: {
     height: 4,
-    backgroundColor: Colors.dark.backgroundTertiary,
     borderRadius: 2,
     overflow: "hidden",
   },
   progressFill: {
     height: "100%",
-    backgroundColor: Colors.dark.primary,
     borderRadius: 2,
   },
   timeRow: {
@@ -387,7 +385,6 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: Colors.dark.primary,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -408,7 +405,6 @@ const styles = StyleSheet.create({
     width: 4,
     height: 4,
     borderRadius: 2,
-    backgroundColor: Colors.dark.primary,
     marginTop: 2,
   },
   repeatOneBadge: {
@@ -418,21 +414,18 @@ const styles = StyleSheet.create({
     width: 14,
     height: 14,
     borderRadius: 7,
-    backgroundColor: Colors.dark.primary,
     alignItems: "center",
     justifyContent: "center",
   },
   repeatOneText: {
     fontSize: 8,
     fontWeight: "700",
-    color: Colors.dark.buttonText,
   },
   queueInfo: {
     alignItems: "center",
   },
   queueModal: {
     flex: 1,
-    backgroundColor: Colors.dark.backgroundRoot,
     paddingHorizontal: Spacing.md,
   },
   queueHeader: {
@@ -452,9 +445,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
     gap: Spacing.sm,
   },
-  queueItemActive: {
-    backgroundColor: Colors.dark.backgroundSecondary,
-  },
+  queueItemActive: {},
   queueItemNumber: {
     width: 28,
     alignItems: "center",
@@ -465,7 +456,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.xs,
   },
   queueItemArtPlaceholder: {
-    backgroundColor: Colors.dark.backgroundTertiary,
+    backgroundColor: "#353535",
     alignItems: "center",
     justifyContent: "center",
   },

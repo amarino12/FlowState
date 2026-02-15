@@ -11,7 +11,7 @@ import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
-import { Spacing, BorderRadius, Colors } from "@/constants/theme";
+import { Spacing, BorderRadius } from "@/constants/theme";
 import { ShuffleHistory } from "@/types/music";
 import { formatRelativeTime } from "@/data/mockData";
 
@@ -68,7 +68,7 @@ export function ShuffleHistoryCard({
         ]}
       >
         <View style={[styles.iconContainer, { backgroundColor: theme.backgroundSecondary }]}>
-          <Feather name="shuffle" size={20} color={Colors.dark.primary} />
+          <Feather name="shuffle" size={20} color={theme.primary} />
         </View>
         <View style={styles.info}>
           <ThemedText type="body" numberOfLines={1}>
@@ -88,7 +88,7 @@ export function ShuffleHistoryCard({
             <Feather
               name="heart"
               size={18}
-              color={history.isFavorite ? Colors.dark.primary : theme.textSecondary}
+              color={history.isFavorite ? theme.primary : theme.textSecondary}
               style={history.isFavorite ? { opacity: 1 } : { opacity: 0.5 }}
             />
           </Pressable>
