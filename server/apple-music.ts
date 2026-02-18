@@ -40,16 +40,35 @@ interface AppleMusicPlaylist {
   };
 }
 
+function formatPrivateKey(raw: string): string {
+  let key = raw.replace(/\\n/g, "\n");
+
+  if (key.includes("-----BEGIN PRIVATE KEY-----")) {
+    return key;
+  }
+
+  key = key.replace(/-----BEGIN PRIVATE KEY-----/g, "")
+    .replace(/-----END PRIVATE KEY-----/g, "")
+    .replace(/\s+/g, "");
+
+  const lines: string[] = [];
+  for (let i = 0; i < key.length; i += 64) {
+    lines.push(key.substring(i, i + 64));
+  }
+
+  return `-----BEGIN PRIVATE KEY-----\n${lines.join("\n")}\n-----END PRIVATE KEY-----`;
+}
+
 function getConfig(): AppleMusicConfig | null {
   const teamId = process.env.APPLE_MUSIC_TEAM_ID;
   const keyId = process.env.APPLE_MUSIC_KEY_ID;
-  const privateKey = process.env.APPLE_MUSIC_PRIVATE_KEY;
+  const rawKey = process.env.APPLE_MUSIC_PRIVATE_KEY;
 
-  if (!teamId || !keyId || !privateKey) {
+  if (!teamId || !keyId || !rawKey) {
     return null;
   }
 
-  return { teamId, keyId, privateKey };
+  return { teamId, keyId, privateKey: formatPrivateKey(rawKey) };
 }
 
 export function isAppleMusicConfigured(): boolean {
@@ -67,7 +86,7 @@ export function generateDeveloperToken(): string | null {
       iat: now,
       exp: now + 15777000,
     },
-    config.privateKey.replace(/\\n/g, "\n"),
+    config.privateKey,
     {
       algorithm: "ES256",
       header: {
