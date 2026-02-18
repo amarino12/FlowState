@@ -112,6 +112,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
     const usesMusicKit = Platform.OS === 'web' && hasAppleMusicSource(newQueue);
 
+    if (usesMusicKit) {
+      MusicKitPlayback.openPlayerSync();
+    }
+
     setPlayerState(prev => ({
       ...prev,
       currentSong: song,
