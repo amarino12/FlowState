@@ -67,12 +67,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   stateRef.current = playerState;
 
   useEffect(() => {
-    if (Platform.OS === 'web') {
-      MusicKitPlayback.initMusicKit().catch(() => {});
-    }
-  }, []);
-
-  useEffect(() => {
     if (Platform.OS !== 'web') return;
 
     MusicKitPlayback.onPlaybackStateChange((state) => {
@@ -103,6 +97,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const startMusicKitPlayback = useCallback(async (songIds: string[], startIndex: number) => {
+    if (Platform.OS !== 'web' || songIds.length === 0) return;
+    const success = await MusicKitPlayback.setQueueAndPlay(songIds, startIndex);
+    if (!success) {
+      console.warn('[Player] MusicKit playback failed');
+    }
+  }, []);
+
   const play = useCallback((song: Song, queue?: Song[]) => {
     const newQueue = queue || [song];
     const index = newQueue.findIndex(s => s.id === song.id);
@@ -131,10 +133,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (sourceIds.length > 0) {
         const sourceStartIndex = newQueue.slice(0, startIndex + 1)
           .filter(s => getAppleMusicId(s) !== null).length - 1;
-        MusicKitPlayback.setQueueAndPlay(sourceIds, Math.max(0, sourceStartIndex));
+        startMusicKitPlayback(sourceIds, Math.max(0, sourceStartIndex));
       }
     }
-  }, []);
+  }, [startMusicKitPlayback]);
 
   const pause = useCallback(() => {
     setPlayerState(prev => ({ ...prev, isPlaying: false }));

@@ -1,228 +1,258 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta charset="utf-8">
-  <title>FlowState MusicKit Player</title>
-  <style>body{margin:0;padding:0;background:transparent;}</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FlowState Player</title>
+  <script src="https://js-cdn.music.apple.com/musickit/v3/musickit.js" crossorigin></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #0A0A0A;
+      color: #FFFFFF;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .container { text-align: center; max-width: 400px; width: 100%; }
+    .logo {
+      width: 60px; height: 60px;
+      background: linear-gradient(135deg, #9333EA, #A855F7);
+      border-radius: 16px;
+      margin: 0 auto 16px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    h1 { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+    .status { color: #A855F7; font-size: 14px; min-height: 20px; margin-bottom: 8px; }
+    .info { color: #6B7280; font-size: 12px; }
+    .now-playing { margin-top: 24px; padding: 16px; background: #1A1A1A; border-radius: 12px; display: none; }
+    .now-playing.active { display: block; }
+    .song-title { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+    .song-artist { font-size: 14px; color: #9CA3AF; }
+  </style>
 </head>
 <body>
-<script>
-  let music = null;
-  let progressInterval = null;
-  let mkReady = false;
+  <div class="container">
+    <div class="logo">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 18V5l12-2v13"/>
+        <circle cx="6" cy="18" r="3"/>
+        <circle cx="18" cy="16" r="3"/>
+      </svg>
+    </div>
+    <h1>FlowState Player</h1>
+    <p class="status" id="status">Initializing...</p>
+    <p class="info">Keep this window open for music playback</p>
+    <div class="now-playing" id="now-playing">
+      <p class="song-title" id="song-title"></p>
+      <p class="song-artist" id="song-artist"></p>
+    </div>
+  </div>
 
-  function sendToParent(type, data) {
-    try {
-      window.parent.postMessage({ source: 'musickit-player', type, ...data }, '*');
-    } catch(e) {}
-  }
+  <script>
+    var music = null;
+    var progressInterval = null;
+    var opener = window.opener;
 
-  function startProgress() {
-    stopProgress();
-    progressInterval = setInterval(() => {
-      if (!music) return;
+    function send(type, data) {
+      if (!opener) return;
       try {
-        const playing = music.playbackState === MusicKit.PlaybackStates.playing;
-        sendToParent('playbackState', {
-          isPlaying: playing,
-          currentTime: music.currentPlaybackTime || 0,
-          duration: music.currentPlaybackDuration || 0,
-          currentTrackIndex: music.queue ? music.queue.position : 0
-        });
+        opener.postMessage(Object.assign({ source: 'musickit-player', type: type }, data || {}), '*');
       } catch(e) {}
-    }, 1000);
-  }
-
-  function stopProgress() {
-    if (progressInterval) {
-      clearInterval(progressInterval);
-      progressInterval = null;
     }
-  }
 
-  function checkMusicKitReady() {
-    if (mkReady) return;
-    if (typeof MusicKit !== 'undefined' && MusicKit && typeof MusicKit.configure === 'function') {
-      mkReady = true;
-      sendToParent('scriptLoaded', {});
-      sendToParent('log', { message: 'MusicKit ready (polled). Keys: ' + Object.keys(MusicKit).join(',') });
-      return;
+    function startProgress() {
+      stopProgress();
+      progressInterval = setInterval(function() {
+        if (!music) return;
+        try {
+          var isPlaying = music.playbackState === MusicKit.PlaybackStates.playing;
+          send('playbackState', {
+            isPlaying: isPlaying,
+            currentTime: music.currentPlaybackTime || 0,
+            duration: music.currentPlaybackDuration || 0,
+            currentTrackIndex: music.queue ? music.queue.position : 0
+          });
+        } catch(e) {}
+      }, 500);
     }
-    if (typeof MusicKit !== 'undefined' && MusicKit) {
-      var keys = Object.keys(MusicKit);
-      sendToParent('log', { message: 'MusicKit exists but not ready. type=' + typeof MusicKit + ' keys=' + keys.join(',') });
-    }
-  }
 
-  // Load script manually
-  var script = document.createElement('script');
-  script.src = 'https://js-cdn.music.apple.com/musickit/v3/musickit.js';
-  script.crossOrigin = 'anonymous';
-  script.onload = function() {
-    sendToParent('log', { message: 'Script tag onload fired' });
-    // Poll for MusicKit availability
-    var attempts = 0;
-    var pollId = setInterval(function() {
-      attempts++;
-      checkMusicKitReady();
-      if (mkReady || attempts > 60) {
-        clearInterval(pollId);
-        if (!mkReady) {
-          sendToParent('log', { message: 'MusicKit never became ready after 60 polls. MusicKit=' + typeof MusicKit });
-          if (typeof MusicKit !== 'undefined') {
-            sendToParent('log', { message: 'MusicKit obj: ' + JSON.stringify(Object.getOwnPropertyNames(MusicKit || {})) });
-          }
+    function stopProgress() {
+      if (progressInterval) { clearInterval(progressInterval); progressInterval = null; }
+    }
+
+    function updateNowPlaying() {
+      if (!music || !music.nowPlayingItem) return;
+      var item = music.nowPlayingItem;
+      var titleEl = document.getElementById('song-title');
+      var artistEl = document.getElementById('song-artist');
+      var npEl = document.getElementById('now-playing');
+      titleEl.textContent = item.title || 'Unknown';
+      artistEl.textContent = item.artistName || item.attributes?.artistName || '';
+      npEl.classList.add('active');
+    }
+
+    function waitForMusicKit() {
+      return new Promise(function(resolve, reject) {
+        if (typeof MusicKit !== 'undefined' && typeof MusicKit.configure === 'function') {
+          resolve();
+          return;
         }
+        var onLoaded = function() {
+          document.removeEventListener('musickitloaded', onLoaded);
+          clearTimeout(timeout);
+          resolve();
+        };
+        document.addEventListener('musickitloaded', onLoaded);
+        var timeout = setTimeout(function() {
+          document.removeEventListener('musickitloaded', onLoaded);
+          if (typeof MusicKit !== 'undefined' && typeof MusicKit.configure === 'function') {
+            resolve();
+          } else {
+            reject(new Error('MusicKit JS failed to load'));
+          }
+        }, 20000);
+      });
+    }
+
+    async function doConfigure(devToken, userToken) {
+      var statusEl = document.getElementById('status');
+      try {
+        statusEl.textContent = 'Loading MusicKit...';
+        await waitForMusicKit();
+        statusEl.textContent = 'Configuring...';
+
+        await MusicKit.configure({
+          developerToken: devToken,
+          app: { name: 'FlowState', build: '1.0.0' }
+        });
+        music = MusicKit.getInstance();
+
+        if (userToken) {
+          music.musicUserToken = userToken;
+        }
+
+        music.addEventListener('playbackStateDidChange', function() {
+          var isPlaying = music.playbackState === MusicKit.PlaybackStates.playing;
+          send('playbackState', {
+            isPlaying: isPlaying,
+            currentTime: music.currentPlaybackTime || 0,
+            duration: music.currentPlaybackDuration || 0,
+            currentTrackIndex: music.queue ? music.queue.position : 0
+          });
+          if (isPlaying) { startProgress(); } else { stopProgress(); }
+          updateNowPlaying();
+        });
+
+        music.addEventListener('nowPlayingItemDidChange', function() {
+          var idx = music.queue ? music.queue.position : 0;
+          send('trackChange', { currentTrackIndex: idx });
+          updateNowPlaying();
+        });
+
+        music.addEventListener('queueItemsDidChange', function() {
+          send('log', { message: 'Queue changed, items: ' + (music.queue ? music.queue.length : 0) });
+        });
+
+        statusEl.textContent = 'Ready - Waiting for songs';
+        send('configured', { success: true });
+      } catch(e) {
+        statusEl.textContent = 'Setup failed: ' + e.message;
+        send('configured', { success: false, error: e.message });
       }
-    }, 500);
-  };
-  script.onerror = function(e) {
-    sendToParent('log', { message: 'Script load error: ' + (e.message || 'unknown') });
-  };
-  document.head.appendChild(script);
+    }
 
-  // Also listen for the official event
-  document.addEventListener('musickitloaded', function() {
-    sendToParent('log', { message: 'musickitloaded event fired (official)' });
-    mkReady = true;
-    sendToParent('scriptLoaded', {});
-  });
+    window.addEventListener('message', async function(event) {
+      var msg = event.data;
+      if (!msg || msg.source !== 'musickit-host') return;
 
-  window.addEventListener('message', async function(event) {
-    var msg = event.data;
-    if (!msg || msg.source !== 'musickit-host') return;
+      var statusEl = document.getElementById('status');
 
-    try {
-      switch (msg.action) {
-        case 'configure': {
-          if (!mkReady) {
-            sendToParent('log', { message: 'Configure called but MusicKit not ready yet, waiting...' });
-            var waitAttempts = 0;
-            var waitId = setInterval(function() {
-              waitAttempts++;
-              checkMusicKitReady();
-              if (mkReady || waitAttempts > 30) {
-                clearInterval(waitId);
-                if (mkReady) {
-                  doConfigure(msg);
-                } else {
-                  sendToParent('configured', { success: false, error: 'MusicKit never loaded' });
+      try {
+        switch(msg.action) {
+          case 'configure':
+            await doConfigure(msg.developerToken, msg.musicUserToken);
+            break;
+
+          case 'setUserToken':
+            if (music) {
+              music.musicUserToken = msg.musicUserToken;
+              send('userTokenSet', { success: true });
+            }
+            break;
+
+          case 'setQueueAndPlay':
+            if (!music) { send('error', { message: 'Not configured' }); break; }
+            statusEl.textContent = 'Loading songs...';
+            try {
+              var queueOpts = {};
+              if (msg.songIds.length === 1) {
+                queueOpts.song = msg.songIds[0];
+              } else {
+                queueOpts.songs = msg.songIds;
+                if (typeof msg.startIndex === 'number') {
+                  queueOpts.startWith = msg.startIndex;
                 }
               }
-            }, 500);
-            return;
-          }
-          doConfigure(msg);
-          break;
-        }
-
-        case 'setUserToken': {
-          if (music) {
-            music.musicUserToken = msg.musicUserToken;
-            sendToParent('userTokenSet', { success: true });
-          }
-          break;
-        }
-
-        case 'setQueueAndPlay': {
-          if (!music) { sendToParent('error', { message: 'Not configured' }); break; }
-          try {
-            await music.setQueue({ songs: msg.songIds, startWith: msg.startIndex || 0 });
-            await music.play();
-            startProgress();
-            sendToParent('playing', { success: true });
-          } catch(e) {
-            sendToParent('log', { message: 'Queue failed: ' + e.message + ', trying single song' });
-            try {
-              var singleId = msg.songIds[msg.startIndex || 0] || msg.songIds[0];
-              await music.setQueue({ song: singleId });
+              await music.setQueue(queueOpts);
               await music.play();
               startProgress();
-              sendToParent('playing', { success: true });
-            } catch(e2) {
-              sendToParent('error', { message: 'Play failed: ' + e2.message });
+              statusEl.textContent = 'Playing';
+              send('playing', { success: true });
+            } catch(e) {
+              send('log', { message: 'Queue error: ' + e.message });
+              try {
+                var singleId = msg.songIds[msg.startIndex || 0] || msg.songIds[0];
+                await music.setQueue({ song: singleId });
+                await music.play();
+                startProgress();
+                statusEl.textContent = 'Playing';
+                send('playing', { success: true });
+              } catch(e2) {
+                statusEl.textContent = 'Playback failed';
+                send('error', { message: 'Play failed: ' + e2.message });
+              }
             }
-          }
-          break;
-        }
+            break;
 
-        case 'play': {
-          if (music) { await music.play(); startProgress(); }
-          break;
-        }
+          case 'play':
+            if (music) { await music.play(); statusEl.textContent = 'Playing'; }
+            break;
 
-        case 'pause': {
-          if (music) { await music.pause(); stopProgress(); }
-          break;
-        }
+          case 'pause':
+            if (music) { await music.pause(); statusEl.textContent = 'Paused'; }
+            break;
 
-        case 'stop': {
-          if (music) { await music.stop(); stopProgress(); }
-          break;
-        }
+          case 'stop':
+            if (music) { await music.stop(); stopProgress(); statusEl.textContent = 'Stopped'; }
+            break;
 
-        case 'skipNext': {
-          if (music) await music.skipToNextItem();
-          break;
-        }
+          case 'skipNext':
+            if (music) { await music.skipToNextItem(); }
+            break;
 
-        case 'skipPrevious': {
-          if (music) await music.skipToPreviousItem();
-          break;
-        }
+          case 'skipPrevious':
+            if (music) { await music.skipToPreviousItem(); }
+            break;
 
-        case 'seekTo': {
-          if (music) await music.seekToTime(msg.time);
-          break;
-        }
+          case 'seekTo':
+            if (music) { await music.seekToTime(msg.time); }
+            break;
 
-        case 'ping': {
-          sendToParent('pong', {});
-          break;
+          case 'ping':
+            send('pong', {});
+            break;
         }
+      } catch(e) {
+        send('error', { message: e.message || String(e) });
       }
-    } catch(e) {
-      sendToParent('error', { message: e.message || String(e) });
-    }
-  });
+    });
 
-  async function doConfigure(msg) {
-    try {
-      sendToParent('log', { message: 'Calling MusicKit.configure...' });
-      await MusicKit.configure({
-        developerToken: msg.developerToken,
-        app: { name: 'FlowState', build: '1.0.0' }
-      });
-      music = MusicKit.getInstance();
-      sendToParent('log', { message: 'MusicKit instance obtained' });
-
-      music.addEventListener('playbackStateDidChange', function() {
-        var playing = music.playbackState === MusicKit.PlaybackStates.playing;
-        sendToParent('playbackState', {
-          isPlaying: playing,
-          currentTime: music.currentPlaybackTime || 0,
-          duration: music.currentPlaybackDuration || 0,
-          currentTrackIndex: music.queue ? music.queue.position : 0
-        });
-      });
-
-      music.addEventListener('nowPlayingItemDidChange', function() {
-        sendToParent('trackChange', {
-          currentTrackIndex: music.queue ? music.queue.position : 0
-        });
-      });
-
-      if (msg.musicUserToken) {
-        music.musicUserToken = msg.musicUserToken;
-        sendToParent('log', { message: 'User token set' });
-      }
-
-      sendToParent('configured', { success: true });
-    } catch(e) {
-      sendToParent('log', { message: 'Configure error: ' + e.message });
-      sendToParent('configured', { success: false, error: e.message });
-    }
-  }
-</script>
+    send('ready', {});
+    document.getElementById('status').textContent = 'Waiting for configuration...';
+  </script>
 </body>
 </html>
