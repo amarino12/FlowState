@@ -3,7 +3,7 @@ import { StyleSheet, View, FlatList, RefreshControl, Modal, Pressable } from "re
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
-import Animated, { FadeIn } from "react-native-reanimated";
+import Animated, { FadeInUp } from "react-native-reanimated";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
@@ -135,9 +135,24 @@ export default function DiscoverScreen() {
   };
 
   const renderHeader = () => (
-    <Animated.View entering={FadeIn.duration(400)} style={styles.header}>
+    <Animated.View entering={FadeInUp.duration(400)} style={styles.header}>
+      <View style={styles.headerTopRow}>
+        <View style={styles.headerTitleRow}>
+          <Feather name="compass" size={20} color={theme.primary} />
+          <ThemedText type="h4">Discover</ThemedText>
+        </View>
+        <Pressable
+          onPress={onRefresh}
+          style={[styles.refreshPill, { backgroundColor: theme.primarySubtle }]}
+        >
+          <Feather name="refresh-cw" size={14} color={theme.primary} />
+          <ThemedText type="caption" style={{ color: theme.primary }}>
+            Refresh
+          </ThemedText>
+        </Pressable>
+      </View>
       <ThemedText type="body" secondary>
-        Discover songs from your playlists
+        Fresh picks from your library
       </ThemedText>
     </Animated.View>
   );
@@ -231,7 +246,7 @@ export default function DiscoverScreen() {
                     onPress={() => handleSelectPlaylist(item)}
                   >
                     <View style={styles.playlistItemContent}>
-                      <View style={[styles.playlistIcon, { backgroundColor: theme.backgroundSecondary }]}>
+                      <View style={[styles.playlistIcon, { backgroundColor: theme.primarySubtle }]}>
                         <Feather name="music" size={18} color={theme.primary} />
                       </View>
                       <View style={styles.playlistInfo}>
@@ -272,6 +287,25 @@ const styles = StyleSheet.create({
   },
   header: {
     marginBottom: Spacing.xl,
+  },
+  headerTopRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: Spacing.xs,
+  },
+  headerTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  refreshPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.full,
   },
   separator: {
     height: Spacing.md,

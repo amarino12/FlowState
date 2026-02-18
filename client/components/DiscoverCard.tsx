@@ -4,7 +4,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
-  FadeIn,
+  FadeInUp,
 } from "react-native-reanimated";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -71,14 +71,14 @@ export function DiscoverCard({
   };
 
   return (
-    <Animated.View entering={FadeIn.delay(index * 80).duration(300)}>
+    <Animated.View entering={FadeInUp.delay(index * 80).duration(300)}>
       <AnimatedPressable
         onPress={handlePress}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         style={[
           styles.container,
-          { backgroundColor: theme.backgroundDefault },
+          { backgroundColor: theme.backgroundDefault, borderColor: theme.border },
           animatedStyle,
         ]}
       >
@@ -94,7 +94,7 @@ export function DiscoverCard({
             <ThemedText type="body" secondary numberOfLines={1}>
               {song.artist}
             </ThemedText>
-            <View style={styles.matchRow}>
+            <View style={[styles.matchRow, { backgroundColor: theme.primarySubtle }]}>
               <Feather name="zap" size={12} color={theme.primary} />
               <ThemedText type="caption" style={{ color: theme.primary }}>
                 {song.matchReason}
@@ -112,7 +112,7 @@ export function DiscoverCard({
               style={[
                 styles.addButton, 
                 addAnimatedStyle,
-                isAdded && styles.addedButton,
+                isAdded ? [styles.addedButton, { backgroundColor: "#22C55E" }] : null,
               ]}
             >
               <Feather 
@@ -132,11 +132,15 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: "row",
     borderRadius: BorderRadius.md,
-    overflow: "hidden",
+    borderWidth: 1,
   },
   artwork: {
     width: 100,
     height: 100,
+    borderRadius: 12,
+    marginLeft: Spacing.sm,
+    marginTop: Spacing.sm,
+    marginBottom: Spacing.sm,
   },
   content: {
     flex: 1,
@@ -152,6 +156,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: Spacing.xs,
     marginTop: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+    borderRadius: BorderRadius.xs,
+    alignSelf: "flex-start",
   },
   actions: {
     alignItems: "flex-end",
@@ -166,6 +174,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   addedButton: {
-    backgroundColor: "#A855F7",
+    backgroundColor: "#22C55E",
   },
 });

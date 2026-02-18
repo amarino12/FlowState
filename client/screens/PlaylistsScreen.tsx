@@ -5,7 +5,7 @@ import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import Animated, { FadeIn } from "react-native-reanimated";
+import Animated, { FadeInUp } from "react-native-reanimated";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
@@ -58,9 +58,15 @@ export default function PlaylistsScreen() {
   };
 
   const renderHeader = () => (
-    <Animated.View entering={FadeIn.duration(400)} style={styles.header}>
+    <Animated.View entering={FadeInUp.duration(400)} style={styles.header}>
+      <View style={styles.playlistCountRow}>
+        <View style={[styles.accentBar, { backgroundColor: theme.primary }]} />
+        <ThemedText type="caption" secondary>
+          {playlists.length} {playlists.length === 1 ? "playlist" : "playlists"}
+        </ThemedText>
+      </View>
       <View style={styles.headerRow}>
-        <View style={[styles.searchContainer, { backgroundColor: theme.backgroundDefault }]}>
+        <View style={[styles.searchContainer, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}>
           <Feather name="search" size={18} color={theme.textSecondary} />
           <TextInput
             style={[styles.searchInput, { color: theme.text }]}
@@ -77,7 +83,7 @@ export default function PlaylistsScreen() {
         </View>
         <Pressable 
           onPress={toggleViewMode} 
-          style={[styles.viewToggle, { backgroundColor: theme.backgroundDefault }]}
+          style={[styles.viewToggle, { backgroundColor: theme.backgroundDefault, borderColor: theme.border, borderWidth: 1 }]}
         >
           <Feather 
             name={viewMode === "grid" ? "list" : "grid"} 
@@ -86,6 +92,15 @@ export default function PlaylistsScreen() {
           />
         </Pressable>
       </View>
+      <Pressable
+        onPress={handleCreatePlaylist}
+        style={[styles.createButton, { backgroundColor: theme.primarySubtle }]}
+      >
+        <Feather name="plus-circle" size={20} color={theme.primary} />
+        <ThemedText type="body" style={{ color: theme.primary }}>
+          Create Playlist
+        </ThemedText>
+      </Pressable>
     </Animated.View>
   );
 
@@ -101,6 +116,7 @@ export default function PlaylistsScreen() {
 
   const renderEmptySearch = () => (
     <View style={styles.emptySearch}>
+      <Feather name="search" size={40} color={theme.textSecondary} />
       <ThemedText type="body" secondary style={styles.emptySearchText}>
         No playlists match "{searchQuery}"
       </ThemedText>
@@ -216,6 +232,17 @@ const styles = StyleSheet.create({
   header: {
     marginBottom: Spacing.lg,
   },
+  playlistCountRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  accentBar: {
+    width: 4,
+    height: 16,
+    borderRadius: 2,
+  },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -227,8 +254,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: Spacing.md,
     height: 44,
-    borderRadius: BorderRadius.sm,
+    borderRadius: BorderRadius.md,
     gap: Spacing.sm,
+    borderWidth: 1,
   },
   searchInput: {
     flex: 1,
@@ -241,6 +269,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  createButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+    padding: Spacing.md,
+    marginTop: Spacing.md,
+  },
   row: {
     gap: Spacing.md,
     marginBottom: Spacing.md,
@@ -251,6 +287,7 @@ const styles = StyleSheet.create({
   emptySearch: {
     paddingVertical: Spacing["4xl"],
     alignItems: "center",
+    gap: Spacing.md,
   },
   emptySearchText: {
     textAlign: "center",
