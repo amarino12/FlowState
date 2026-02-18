@@ -97,13 +97,30 @@ The `smartShuffle` function in `data/mockData.ts`:
 - Full-screen player features:
   - Large album artwork with purple glow effect
   - Song title, artist, and album info
-  - Progress bar with time display (visual only)
+  - Real-time progress bar with time display (driven by MusicKit JS for Apple Music songs)
+  - Clickable progress bar for seeking to a position
   - Large play/pause and skip controls
   - Extra controls: shuffle, repeat, like, queue
   - Queue position indicator ("Playing X of Y songs")
   - Swipe/tap chevron-down to dismiss back to mini bar
 - Uses PlayerContext for state management across the app
 - NowPlayingScreen added to RootStackNavigator with fullScreenModal presentation
+
+## Apple Music Playback Integration
+- **MusicKit JS Playback Service** (`client/services/musickit-playback.ts`):
+  - Loads MusicKit JS v3 in the browser and initializes with developer token
+  - Sets user token from AsyncStorage for authenticated playback
+  - Wraps queue/play/pause/skip/seek controls
+  - Tracks playback progress (currentTime/duration) via polling interval
+  - Fires callbacks on playback state changes and track changes
+- **PlayerContext Integration**:
+  - Songs with `source: 'apple_music'` trigger real MusicKit playback on web
+  - All UI controls (play/pause/skip/seek) drive MusicKit JS when playing Apple Music songs
+  - `isMusicKitActive` flag tracks whether real playback is active
+  - `currentTime` and `duration` state updated in real-time from MusicKit
+  - `seekTo(time)` function for progress bar interaction
+- **Song Type**: Extended with `source` and `sourceId` fields to identify Apple Music songs
+- **Limitation**: Real audio playback works on web only; native requires MusicKit framework not available in Expo Go
 
 ## Apple MusicKit Integration
 - **Status**: Prepared and ready for credentials
