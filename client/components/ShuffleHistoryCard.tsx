@@ -6,12 +6,13 @@ import Animated, {
   withSpring,
   FadeIn,
 } from "react-native-reanimated";
+import { LinearGradient } from "expo-linear-gradient";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
-import { Spacing, BorderRadius } from "@/constants/theme";
+import { Spacing, BorderRadius, Gradients } from "@/constants/theme";
 import { ShuffleHistory } from "@/types/music";
 import { formatRelativeTime } from "@/data/mockData";
 
@@ -63,20 +64,27 @@ export function ShuffleHistoryCard({
         onPressOut={handlePressOut}
         style={[
           styles.container,
-          { backgroundColor: theme.backgroundDefault },
+          { backgroundColor: theme.backgroundDefault, borderColor: theme.border },
           animatedStyle,
         ]}
       >
-        <View style={[styles.iconContainer, { backgroundColor: theme.backgroundSecondary }]}>
-          <Feather name="shuffle" size={20} color={theme.primary} />
-        </View>
+        <LinearGradient
+          colors={Gradients.primaryButton}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.iconContainer}
+        >
+          <Feather name="shuffle" size={20} color="white" />
+        </LinearGradient>
         <View style={styles.info}>
           <ThemedText type="body" numberOfLines={1}>
             {history.playlistName}
           </ThemedText>
-          <ThemedText type="caption" secondary>
-            {history.songCount} songs shuffled
-          </ThemedText>
+          <View style={[styles.songCountPill, { backgroundColor: theme.primarySubtle }]}>
+            <ThemedText type="caption" style={{ color: theme.primary }}>
+              {history.songCount} songs
+            </ThemedText>
+          </View>
         </View>
         {onToggleFavorite ? (
           <Pressable
@@ -86,16 +94,19 @@ export function ShuffleHistoryCard({
             testID={`favorite-shuffle-${history.id}`}
           >
             <Feather
-              name="heart"
-              size={18}
+              name={history.isFavorite ? "heart" : "heart"}
+              size={history.isFavorite ? 20 : 18}
               color={history.isFavorite ? theme.primary : theme.textSecondary}
               style={history.isFavorite ? { opacity: 1 } : { opacity: 0.5 }}
             />
           </Pressable>
         ) : null}
-        <ThemedText type="caption" secondary>
-          {formatRelativeTime(history.timestamp)}
-        </ThemedText>
+        <View style={styles.timeContainer}>
+          <Feather name="clock" size={11} color={theme.textSecondary} style={styles.clockIcon} />
+          <ThemedText type="caption" secondary>
+            {formatRelativeTime(history.timestamp)}
+          </ThemedText>
+        </View>
       </AnimatedPressable>
     </Animated.View>
   );
@@ -108,18 +119,34 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     borderRadius: BorderRadius.md,
     gap: Spacing.md,
+    borderWidth: 1,
   },
   iconContainer: {
     width: 44,
     height: 44,
-    borderRadius: BorderRadius.sm,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
   },
   info: {
     flex: 1,
+    gap: Spacing.xs,
+  },
+  songCountPill: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.xs,
+    alignSelf: "flex-start",
   },
   favoriteButton: {
     padding: Spacing.xs,
+  },
+  timeContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  clockIcon: {
+    marginRight: 2,
   },
 });

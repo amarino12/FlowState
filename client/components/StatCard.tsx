@@ -1,6 +1,6 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
+import Animated, { FadeInUp } from "react-native-reanimated";
 import { Feather } from "@expo/vector-icons";
 
 import { ThemedText } from "@/components/ThemedText";
@@ -19,13 +19,20 @@ export function StatCard({ icon, label, value, index = 0 }: StatCardProps) {
 
   return (
     <Animated.View
-      entering={FadeIn.delay(index * 100).duration(300)}
-      style={[styles.container, { backgroundColor: theme.backgroundDefault }]}
+      entering={FadeInUp.delay(index * 100).duration(400)}
+      style={[
+        styles.container,
+        {
+          backgroundColor: theme.backgroundDefault,
+          borderWidth: 1,
+          borderColor: theme.border,
+        },
+      ]}
     >
-      <View style={[styles.iconContainer, { backgroundColor: theme.backgroundSecondary }]}>
+      <View style={[styles.iconContainer, { backgroundColor: theme.primarySubtle }]}>
         <Feather name={icon} size={20} color={theme.primary} />
       </View>
-      <ThemedText type="display" style={styles.value}>
+      <ThemedText type="h3" style={styles.value}>
         {value}
       </ThemedText>
       <ThemedText type="caption" secondary>
@@ -45,12 +52,14 @@ const styles = StyleSheet.create({
   iconContainer: {
     width: 44,
     height: 44,
-    borderRadius: BorderRadius.sm,
+    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: Spacing.md,
   },
   value: {
+    fontSize: 24,
+    fontWeight: "700",
     marginBottom: Spacing.xs,
   },
 });

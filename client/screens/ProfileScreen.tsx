@@ -5,9 +5,10 @@ import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
+import Animated, { FadeInUp, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { LinearGradient } from "expo-linear-gradient";
 
 import { ThemedText } from "@/components/ThemedText";
 import { StatCard } from "@/components/StatCard";
@@ -15,7 +16,7 @@ import { Card } from "@/components/Card";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePlaylists } from "@/contexts/PlaylistContext";
-import { Spacing, BorderRadius } from "@/constants/theme";
+import { Spacing, BorderRadius, Gradients } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -26,7 +27,7 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
   const navigation = useNavigation<NavigationProp>();
   const { user, isGuest, logout } = useAuth();
   const { playlists, shuffleHistory } = usePlaylists();
@@ -78,6 +79,8 @@ export default function ProfileScreen() {
   const totalSongs = playlists.reduce((acc, p) => acc + p.songs.length, 0);
   const favoriteArtists = getFavoriteArtists(playlists);
 
+  const gradientColors = isDark ? Gradients.heroDark : Gradients.heroLight;
+
   return (
     <ScrollView
       style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
@@ -90,21 +93,32 @@ export default function ProfileScreen() {
       ]}
       scrollIndicatorInsets={{ bottom: insets.bottom }}
     >
-      <Animated.View entering={FadeIn.duration(400)} style={styles.profileSection}>
+      <View style={styles.gradientWrapper}>
+        <LinearGradient
+          colors={[...gradientColors]}
+          style={styles.gradientBackdrop}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+        />
+      </View>
+
+      <Animated.View entering={FadeInUp.duration(400)} style={styles.profileSection}>
         <AnimatedPressable
           onPress={handleAvatarPress}
           onPressIn={handleAvatarPressIn}
           onPressOut={handleAvatarPressOut}
           style={[styles.avatarContainer, avatarAnimatedStyle]}
         >
-          <Image
-            source={
-              user?.avatarUrl
-                ? { uri: user.avatarUrl }
-                : require("../../assets/images/default-avatar.png")
-            }
-            style={styles.avatar}
-          />
+          <View style={[styles.avatarRing, { borderColor: theme.primary }]}>
+            <Image
+              source={
+                user?.avatarUrl
+                  ? { uri: user.avatarUrl }
+                  : require("../../assets/images/default-avatar.png")
+              }
+              style={styles.avatar}
+            />
+          </View>
           <View style={[styles.editBadge, { backgroundColor: theme.primary }]}>
             <Feather name="edit-2" size={12} color={theme.buttonText} />
           </View>
@@ -118,7 +132,7 @@ export default function ProfileScreen() {
         </ThemedText>
       </Animated.View>
 
-      <View style={styles.statsRow}>
+      <Animated.View entering={FadeInUp.delay(100).duration(400)} style={styles.statsRow}>
         <StatCard
           icon="list"
           label="Playlists"
@@ -137,35 +151,38 @@ export default function ProfileScreen() {
           value={shuffleHistory.length}
           index={2}
         />
-      </View>
+      </Animated.View>
 
       {favoriteArtists.length > 0 ? (
-        <Animated.View entering={FadeIn.delay(200).duration(400)}>
-          <ThemedText type="headline" style={styles.sectionTitle}>
-            Top Artists
-          </ThemedText>
+        <Animated.View entering={FadeInUp.delay(200).duration(400)}>
+          <View style={styles.sectionHeader}>
+            <View style={[styles.sectionAccent, { backgroundColor: theme.primary }]} />
+            <ThemedText type="headline">
+              {"Top Artists"}
+            </ThemedText>
+          </View>
           <Card elevation={1} style={styles.artistsCard}>
             {favoriteArtists.slice(0, 4).map((artist, index) => (
               <View
                 key={artist.name}
                 style={[
                   styles.artistRow,
-                  index < Math.min(favoriteArtists.length, 4) - 1 && {
+                  index < Math.min(favoriteArtists.length, 4) - 1 ? {
                     borderBottomWidth: 1,
                     borderBottomColor: theme.border,
-                  },
+                  } : undefined,
                 ]}
               >
-                <View
-                  style={[
-                    styles.artistRank,
-                    { backgroundColor: theme.backgroundSecondary },
-                  ]}
+                <LinearGradient
+                  colors={[...Gradients.primaryButton]}
+                  style={styles.artistRank}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
                 >
-                  <ThemedText type="small" style={{ color: theme.primary }}>
+                  <ThemedText type="small" style={{ color: "#FFFFFF", fontWeight: "700" }}>
                     {index + 1}
                   </ThemedText>
-                </View>
+                </LinearGradient>
                 <View style={styles.artistInfo}>
                   <ThemedText type="body">{artist.name}</ThemedText>
                   <ThemedText type="caption" secondary>
@@ -178,7 +195,7 @@ export default function ProfileScreen() {
         </Animated.View>
       ) : null}
 
-      <Animated.View entering={FadeIn.delay(300).duration(400)}>
+      <Animated.View entering={FadeInUp.delay(300).duration(400)}>
         <Card
           elevation={1}
           style={styles.menuCard}
@@ -279,6 +296,16 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: Spacing.lg,
   },
+  gradientWrapper: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 200,
+  },
+  gradientBackdrop: {
+    flex: 1,
+  },
   profileSection: {
     alignItems: "center",
     marginBottom: Spacing["2xl"],
@@ -286,6 +313,11 @@ const styles = StyleSheet.create({
   avatarContainer: {
     position: "relative",
     marginBottom: Spacing.lg,
+  },
+  avatarRing: {
+    borderWidth: 3,
+    borderRadius: 53,
+    padding: 0,
   },
   avatar: {
     width: 100,
@@ -310,8 +342,16 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     marginBottom: Spacing["2xl"],
   },
-  sectionTitle: {
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
     marginBottom: Spacing.md,
+  },
+  sectionAccent: {
+    width: 4,
+    height: 20,
+    borderRadius: 2,
   },
   artistsCard: {
     marginBottom: Spacing.xl,
@@ -323,9 +363,9 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   artistRank: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
   },
