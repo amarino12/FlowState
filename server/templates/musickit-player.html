@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>FlowState MusicKit Player</title>
+  <style>body{margin:0;padding:0;background:transparent;}</style>
+</head>
+<body>
+<script>
+  let music = null;
+  let progressInterval = null;
+  let mkReady = false;
+
+  function sendToParent(type, data) {
+    try {
+      window.parent.postMessage({ source: 'musickit-player', type, ...data }, '*');
+    } catch(e) {}
+  }
+
+  function startProgress() {
+    stopProgress();
+    progressInterval = setInterval(() => {
+      if (!music) return;
+      try {
+        const playing = music.playbackState === MusicKit.PlaybackStates.playing;
+        sendToParent('playbackState', {
+          isPlaying: playing,
+          currentTime: music.currentPlaybackTime || 0,
+          duration: music.currentPlaybackDuration || 0,
+          currentTrackIndex: music.queue ? music.queue.position : 0
+        });
+      } catch(e) {}
+    }, 1000);
+  }
+
+  function stopProgress() {
+    if (progressInterval) {
+      clearInterval(progressInterval);
+      progressInterval = null;
+    }
+  }
+
+  function checkMusicKitReady() {
+    if (mkReady) return;
+    if (typeof MusicKit !== 'undefined' && MusicKit && typeof MusicKit.configure === 'function') {
+      mkReady = true;
+      sendToParent('scriptLoaded', {});
+      sendToParent('log', { message: 'MusicKit ready (polled). Keys: ' + Object.keys(MusicKit).join(',') });
+      return;
+    }
+    if (typeof MusicKit !== 'undefined' && MusicKit) {
+      var keys = Object.keys(MusicKit);
+      sendToParent('log', { message: 'MusicKit exists but not ready. type=' + typeof MusicKit + ' keys=' + keys.join(',') });
+    }
+  }
+
+  // Load script manually
+  var script = document.createElement('script');
+  script.src = 'https://js-cdn.music.apple.com/musickit/v3/musickit.js';
+  script.crossOrigin = 'anonymous';
+  script.onload = function() {
+    sendToParent('log', { message: 'Script tag onload fired' });
+    // Poll for MusicKit availability
+    var attempts = 0;
+    var pollId = setInterval(function() {
+      attempts++;
+      checkMusicKitReady();
+      if (mkReady || attempts > 60) {
+        clearInterval(pollId);
+        if (!mkReady) {
+          sendToParent('log', { message: 'MusicKit never became ready after 60 polls. MusicKit=' + typeof MusicKit });
+          if (typeof MusicKit !== 'undefined') {
+            sendToParent('log', { message: 'MusicKit obj: ' + JSON.stringify(Object.getOwnPropertyNames(MusicKit || {})) });
+          }
+        }
+      }
+    }, 500);
+  };
+  script.onerror = function(e) {
+    sendToParent('log', { message: 'Script load error: ' + (e.message || 'unknown') });
+  };
+  document.head.appendChild(script);
+
+  // Also listen for the official event
+  document.addEventListener('musickitloaded', function() {
+    sendToParent('log', { message: 'musickitloaded event fired (official)' });
+    mkReady = true;
+    sendToParent('scriptLoaded', {});
+  });
+
+  window.addEventListener('message', async function(event) {
+    var msg = event.data;
+    if (!msg || msg.source !== 'musickit-host') return;
+
+    try {
+      switch (msg.action) {
+        case 'configure': {
+          if (!mkReady) {
+            sendToParent('log', { message: 'Configure called but MusicKit not ready yet, waiting...' });
+            var waitAttempts = 0;
+            var waitId = setInterval(function() {
+              waitAttempts++;
+              checkMusicKitReady();
+              if (mkReady || waitAttempts > 30) {
+                clearInterval(waitId);
+                if (mkReady) {
+                  doConfigure(msg);
+                } else {
+                  sendToParent('configured', { success: false, error: 'MusicKit never loaded' });
+                }
+              }
+            }, 500);
+            return;
+          }
+          doConfigure(msg);
+          break;
+        }
+
+        case 'setUserToken': {
+          if (music) {
+            music.musicUserToken = msg.musicUserToken;
+            sendToParent('userTokenSet', { success: true });
+          }
+          break;
+        }
+
+        case 'setQueueAndPlay': {
+          if (!music) { sendToParent('error', { message: 'Not configured' }); break; }
+          try {
+            await music.setQueue({ songs: msg.songIds, startWith: msg.startIndex || 0 });
+            await music.play();
+            startProgress();
+            sendToParent('playing', { success: true });
+          } catch(e) {
+            sendToParent('log', { message: 'Queue failed: ' + e.message + ', trying single song' });
+            try {
+              var singleId = msg.songIds[msg.startIndex || 0] || msg.songIds[0];
+              await music.setQueue({ song: singleId });
+              await music.play();
+              startProgress();
+              sendToParent('playing', { success: true });
+            } catch(e2) {
+              sendToParent('error', { message: 'Play failed: ' + e2.message });
+            }
+          }
+          break;
+        }
+
+        case 'play': {
+          if (music) { await music.play(); startProgress(); }
+          break;
+        }
+
+        case 'pause': {
+          if (music) { await music.pause(); stopProgress(); }
+          break;
+        }
+
+        case 'stop': {
+          if (music) { await music.stop(); stopProgress(); }
+          break;
+        }
+
+        case 'skipNext': {
+          if (music) await music.skipToNextItem();
+          break;
+        }
+
+        case 'skipPrevious': {
+          if (music) await music.skipToPreviousItem();
+          break;
+        }
+
+        case 'seekTo': {
+          if (music) await music.seekToTime(msg.time);
+          break;
+        }
+
+        case 'ping': {
+          sendToParent('pong', {});
+          break;
+        }
+      }
+    } catch(e) {
+      sendToParent('error', { message: e.message || String(e) });
+    }
+  });
+
+  async function doConfigure(msg) {
+    try {
+      sendToParent('log', { message: 'Calling MusicKit.configure...' });
+      await MusicKit.configure({
+        developerToken: msg.developerToken,
+        app: { name: 'FlowState', build: '1.0.0' }
+      });
+      music = MusicKit.getInstance();
+      sendToParent('log', { message: 'MusicKit instance obtained' });
+
+      music.addEventListener('playbackStateDidChange', function() {
+        var playing = music.playbackState === MusicKit.PlaybackStates.playing;
+        sendToParent('playbackState', {
+          isPlaying: playing,
+          currentTime: music.currentPlaybackTime || 0,
+          duration: music.currentPlaybackDuration || 0,
+          currentTrackIndex: music.queue ? music.queue.position : 0
+        });
+      });
+
+      music.addEventListener('nowPlayingItemDidChange', function() {
+        sendToParent('trackChange', {
+          currentTrackIndex: music.queue ? music.queue.position : 0
+        });
+      });
+
+      if (msg.musicUserToken) {
+        music.musicUserToken = msg.musicUserToken;
+        sendToParent('log', { message: 'User token set' });
+      }
+
+      sendToParent('configured', { success: true });
+    } catch(e) {
+      sendToParent('log', { message: 'Configure error: ' + e.message });
+      sendToParent('configured', { success: false, error: e.message });
+    }
+  }
+</script>
+</body>
+</html>

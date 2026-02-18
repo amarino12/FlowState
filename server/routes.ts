@@ -401,6 +401,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/apple-music/player", (req, res) => {
+    try {
+      const playerPath = join(__dirname, "templates", "musickit-player.html");
+      const html = readFileSync(playerPath, "utf-8");
+      res.setHeader("Content-Type", "text/html");
+      res.send(html);
+    } catch (error: any) {
+      console.error("Failed to serve MusicKit player page:", error);
+      res.status(500).send("Failed to load player page");
+    }
+  });
+
   app.get("/api/apple-music/status", (req, res) => {
     res.json({
       configured: isAppleMusicConfigured(),
