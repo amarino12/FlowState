@@ -175,8 +175,8 @@ export function smartShuffle(songs: Song[]): Song[] {
   const recentArtists: string[] = [];
   const recentAlbums: string[] = [];
   const artistPlayCount = new Map<string, number>();
-  const artistWindow = 6;
-  const albumWindow = 2;
+  const artistWindow = 8;
+  const albumWindow = 4;
 
   while (remaining.length > 0) {
     const candidates = remaining.filter((song) => {

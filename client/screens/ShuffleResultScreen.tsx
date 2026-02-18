@@ -27,7 +27,7 @@ export default function ShuffleResultScreen() {
   const route = useRoute<RouteProps>();
   const navigation = useNavigation<NavigationProp>();
   const { play } = usePlayer();
-  const { playlists, getPlaylistById } = usePlaylists();
+  const { playlists, getPlaylistById, addShuffleHistory } = usePlaylists();
 
   const [shuffledSongs, setShuffledSongs] = useState<Song[]>([]);
 
@@ -62,6 +62,11 @@ export default function ShuffleResultScreen() {
     
     const shuffled = smartShuffle(songsToShuffle);
     setShuffledSongs(shuffled);
+
+    const playlistName = route.params.playlistId === "all"
+      ? "All Songs"
+      : getPlaylistById(route.params.playlistId)?.name || "Playlist";
+    addShuffleHistory(route.params.playlistId, playlistName, shuffled.length);
   };
 
   const handleStartPlaying = () => {
