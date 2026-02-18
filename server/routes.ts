@@ -462,6 +462,87 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/apple-music/sync", async (req, res) => {
+    try {
+      const userId = authenticateToken(req, res);
+      if (!userId) return;
+
+      const { musicUserToken } = req.body;
+      if (!musicUserToken) {
+        return res.status(400).json({ message: "Missing musicUserToken" });
+      }
+
+      const developerToken = generateDeveloperToken();
+      if (!developerToken) {
+        return res.status(503).json({ message: "Apple Music not configured" });
+      }
+
+      console.log("Starting Apple Music sync for user:", userId);
+      const applePlaylists = await fetchApplePlaylists(developerToken, musicUserToken);
+      console.log(`Fetched ${applePlaylists.length} playlists from Apple Music`);
+      let totalSongs = 0;
+      const importedPlaylists = [];
+
+      for (const ap of applePlaylists) {
+        try {
+          const existing = await storage.findPlaylistByExternalId(userId, ap.sourceId, "apple_music");
+          let playlistId: string;
+
+          if (existing) {
+            playlistId = existing.id;
+          } else {
+            const playlist = await storage.createPlaylist(
+              userId,
+              ap.name,
+              ap.description || undefined,
+              ap.artworkUrl || undefined,
+              "apple_music",
+              ap.sourceId
+            );
+            playlistId = playlist.id;
+          }
+
+          let tracks: any[] = [];
+          try {
+            tracks = await fetchAppleTracks(developerToken, musicUserToken, ap.sourceId);
+            console.log(`Fetched ${tracks.length} tracks for playlist "${ap.name}"`);
+          } catch (trackErr: any) {
+            console.warn(`Skipping tracks for playlist "${ap.name}": ${trackErr.message}`);
+          }
+
+          for (const track of tracks) {
+            await storage.addSongToPlaylist(playlistId, {
+              title: track.title,
+              artist: track.artist,
+              album: track.album,
+              duration: track.duration,
+              artworkUrl: track.artworkUrl,
+              externalId: track.sourceId || track.id,
+              source: "apple_music",
+            });
+            totalSongs++;
+          }
+
+          const fullPlaylist = await storage.getPlaylistById(playlistId);
+          importedPlaylists.push(fullPlaylist);
+        } catch (plErr: any) {
+          console.warn(`Skipping playlist "${ap.name}": ${plErr.message}`);
+        }
+      }
+
+      console.log(`Apple Music sync complete: ${importedPlaylists.length} playlists, ${totalSongs} songs`);
+      res.json({
+        message: "Sync complete",
+        playlistCount: importedPlaylists.length,
+        songCount: totalSongs,
+        playlists: importedPlaylists,
+      });
+    } catch (error: any) {
+      console.error("Apple Music sync error:", error);
+      res.status(500).json({ message: error.message || "Sync failed" });
+    }
+  });
+
   app.get("/api/apple-music/search", async (req, res) => {
     try {
       const { term, storefront, limit } = req.query;

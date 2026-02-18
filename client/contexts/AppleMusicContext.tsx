@@ -3,6 +3,33 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Song, Playlist } from '@/types/music';
 import { apiRequest, getApiUrl } from '@/lib/query-client';
 
+const AUTH_TOKEN_KEY = 'flowstate_auth_token';
+
+async function authApiRequest(method: string, path: string, data?: unknown) {
+  const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+  const baseUrl = getApiUrl();
+  const url = new URL(path, baseUrl);
+  const headers: Record<string, string> = {};
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  if (data) headers['Content-Type'] = 'application/json';
+  const res = await fetch(url, {
+    method,
+    headers,
+    body: data ? JSON.stringify(data) : undefined,
+    credentials: 'include',
+  });
+  if (!res.ok) {
+    const text = (await res.text()) || res.statusText;
+    throw new Error(`${res.status}: ${text}`);
+  }
+  return res;
+}
+
+interface AppleMusicSyncResult {
+  playlistCount: number;
+  songCount: number;
+}
+
 interface AppleMusicState {
   isConfigured: boolean;
   isConnected: boolean;
@@ -22,6 +49,7 @@ interface AppleMusicContextType {
   fetchLibrarySongs: (limit?: number, offset?: number) => Promise<Song[]>;
   searchSongs: (term: string) => Promise<Song[]>;
   getDeveloperToken: () => Promise<string | null>;
+  syncLibrary: () => Promise<AppleMusicSyncResult>;
 }
 
 const AppleMusicContext = createContext<AppleMusicContextType | undefined>(undefined);
@@ -99,6 +127,26 @@ export function AppleMusicProvider({ children }: { children: ReactNode }) {
       musicUserToken: null,
     }));
   }, []);
+
+  const syncLibrary = useCallback(async (): Promise<AppleMusicSyncResult> => {
+    if (!state.musicUserToken) throw new Error('Not connected to Apple Music');
+
+    setState(prev => ({ ...prev, isLoading: true, error: null }));
+    try {
+      const res = await authApiRequest('POST', '/api/apple-music/sync', {
+        musicUserToken: state.musicUserToken,
+      });
+      const data = await res.json();
+      setState(prev => ({ ...prev, isLoading: false }));
+      return {
+        playlistCount: data.playlistCount || 0,
+        songCount: data.songCount || 0,
+      };
+    } catch (error: any) {
+      setState(prev => ({ ...prev, isLoading: false, error: error.message }));
+      throw error;
+    }
+  }, [state.musicUserToken]);
 
   const fetchPlaylists = useCallback(async (): Promise<Playlist[]> => {
     if (!state.musicUserToken) return [];
@@ -183,6 +231,7 @@ export function AppleMusicProvider({ children }: { children: ReactNode }) {
         fetchLibrarySongs,
         searchSongs,
         getDeveloperToken,
+        syncLibrary,
       }}
     >
       {children}

@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
-import { StyleSheet, View, ScrollView, Alert, Platform, ActivityIndicator } from "react-native";
+import React, { useState, useEffect, useCallback } from "react";
+import { StyleSheet, View, ScrollView, Platform, ActivityIndicator, Modal, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useNavigation } from "@react-navigation/native";
@@ -23,6 +23,24 @@ import { Spacing, Colors } from "@/constants/theme";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
+declare global {
+  interface Window {
+    MusicKit: any;
+  }
+}
+
+interface ModalButton {
+  text: string;
+  style?: 'default' | 'cancel' | 'destructive';
+  onPress?: () => void;
+}
+
+interface ModalConfig {
+  title: string;
+  message: string;
+  buttons: ModalButton[];
+}
+
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
@@ -36,10 +54,71 @@ export default function SettingsScreen() {
 
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isAppleSyncing, setIsAppleSyncing] = useState(false);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [modalConfig, setModalConfig] = useState<ModalConfig>({
+    title: '',
+    message: '',
+    buttons: [],
+  });
+
+  const showModal = useCallback((title: string, message: string, buttons?: ModalButton[]) => {
+    setModalConfig({
+      title,
+      message,
+      buttons: buttons || [{ text: 'OK', style: 'default' }],
+    });
+    setModalVisible(true);
+  }, []);
+
+  const handleModalButtonPress = useCallback((button: ModalButton) => {
+    setModalVisible(false);
+    if (button.onPress) {
+      button.onPress();
+    }
+  }, []);
 
   useEffect(() => {
     appleMusic.checkStatus();
     spotify.checkStatus();
+  }, []);
+
+  const loadMusicKitJS = useCallback((): Promise<void> => {
+    return new Promise((resolve, reject) => {
+      if (typeof window !== 'undefined' && window.MusicKit) {
+        resolve();
+        return;
+      }
+
+      const existingScript = document.querySelector('script[src*="musickit"]');
+      if (existingScript) {
+        const checkReady = () => {
+          if (window.MusicKit) {
+            resolve();
+          } else {
+            setTimeout(checkReady, 100);
+          }
+        };
+        checkReady();
+        return;
+      }
+
+      const script = document.createElement('script');
+      script.src = 'https://js-cdn.music.apple.com/musickit/v3/musickit.js';
+      script.async = true;
+      script.onload = () => {
+        const checkReady = () => {
+          if (window.MusicKit) {
+            resolve();
+          } else {
+            setTimeout(checkReady, 100);
+          }
+        };
+        checkReady();
+      };
+      script.onerror = () => reject(new Error('Failed to load MusicKit JS'));
+      document.head.appendChild(script);
+    });
   }, []);
 
   const handleConnectAppleMusic = async () => {
@@ -48,7 +127,7 @@ export default function SettingsScreen() {
     }
 
     if (appleMusic.state.isConnected) {
-      Alert.alert(
+      showModal(
         "Disconnect Apple Music",
         "This will remove your Apple Music connection. Your local playlists will not be affected.",
         [
@@ -66,21 +145,59 @@ export default function SettingsScreen() {
     }
 
     if (!appleMusic.state.isConfigured) {
-      Alert.alert(
+      showModal(
         "Apple Music Not Configured",
-        "Apple Music integration requires MusicKit credentials to be set up on the server. You'll need an Apple Developer account with a MusicKit key.\n\nRequired credentials:\n- Team ID\n- Key ID\n- MusicKit Private Key",
-        [{ text: "OK" }]
+        "Apple Music integration requires MusicKit credentials to be set up on the server. You'll need an Apple Developer account with a MusicKit key.\n\nRequired credentials:\n- Team ID\n- Key ID\n- MusicKit Private Key"
       );
       return;
     }
 
-    const devToken = await appleMusic.getDeveloperToken();
-    if (devToken) {
-      Alert.alert(
-        "Apple Music Ready",
-        "The server is configured for Apple Music. On a real device, MusicKit JS will prompt you to authorize. For now, the integration is ready to accept your Music User Token.",
-        [{ text: "OK" }]
+    if (Platform.OS === "web") {
+      try {
+        const devToken = await appleMusic.getDeveloperToken();
+        if (!devToken) {
+          showModal("Error", "Could not get Apple Music developer token.");
+          return;
+        }
+
+        await loadMusicKitJS();
+
+        await window.MusicKit.configure({
+          developerToken: devToken,
+          app: { name: 'FlowState', build: '1.0.0' },
+        });
+
+        const music = window.MusicKit.getInstance();
+        const userToken = await music.authorize();
+        await appleMusic.connect(userToken);
+        showModal("Apple Music Connected", "Your Apple Music account has been connected successfully!");
+      } catch (e: any) {
+        showModal("Connection Failed", e.message || "Could not connect to Apple Music.");
+      }
+    } else {
+      showModal(
+        "Apple Music",
+        "Apple Music authorization works best on the web version of FlowState. Please open the app in a web browser to connect your Apple Music account."
       );
+    }
+  };
+
+  const handleSyncAppleMusic = async () => {
+    if (Platform.OS !== "web") {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    }
+    setIsAppleSyncing(true);
+    try {
+      const result = await appleMusic.syncLibrary();
+      await refreshPlaylists();
+      showModal(
+        "Sync Complete",
+        `Imported ${result.playlistCount} playlist${result.playlistCount !== 1 ? 's' : ''} with ${result.songCount} song${result.songCount !== 1 ? 's' : ''} from Apple Music.`
+      );
+    } catch (e: any) {
+      showModal("Sync Failed", e.message || "Could not sync your Apple Music library.");
+    } finally {
+      setIsAppleSyncing(false);
     }
   };
 
@@ -104,9 +221,9 @@ export default function SettingsScreen() {
       if (event.data?.type === "spotify-callback" && event.data.code) {
         try {
           await spotify.handleAuthCallback(event.data.code, spotifyRedirectUri);
-          Alert.alert("Spotify Connected", "Your Spotify account has been connected successfully!");
+          showModal("Spotify Connected", "Your Spotify account has been connected successfully!");
         } catch (e: any) {
-          Alert.alert("Connection Failed", e.message || "Could not connect to Spotify.");
+          showModal("Connection Failed", e.message || "Could not connect to Spotify.");
         }
       }
     };
@@ -120,7 +237,7 @@ export default function SettingsScreen() {
     }
 
     if (spotify.state.isConnected) {
-      Alert.alert(
+      showModal(
         "Disconnect Spotify",
         "This will remove your Spotify connection. Your local playlists will not be affected.",
         [
@@ -138,17 +255,16 @@ export default function SettingsScreen() {
     }
 
     if (!spotify.state.isConfigured) {
-      Alert.alert(
+      showModal(
         "Spotify Not Configured",
-        "Spotify integration requires a Spotify Developer app to be set up. You'll need a Spotify Developer account with Client ID and Client Secret.\n\nRequired credentials:\n- Client ID\n- Client Secret",
-        [{ text: "OK" }]
+        "Spotify integration requires a Spotify Developer app to be set up. You'll need a Spotify Developer account with Client ID and Client Secret.\n\nRequired credentials:\n- Client ID\n- Client Secret"
       );
       return;
     }
 
     const authUrl = await spotify.getAuthUrl(spotifyRedirectUri);
     if (!authUrl) {
-      Alert.alert("Error", "Could not generate Spotify authorization URL.");
+      showModal("Error", "Could not generate Spotify authorization URL.");
       return;
     }
 
@@ -167,12 +283,12 @@ export default function SettingsScreen() {
     try {
       const result = await spotify.syncLibrary();
       await refreshPlaylists();
-      Alert.alert(
+      showModal(
         "Sync Complete",
         `Imported ${result.playlistCount} playlist${result.playlistCount !== 1 ? 's' : ''} with ${result.songCount} song${result.songCount !== 1 ? 's' : ''} from Spotify.`
       );
     } catch (e: any) {
-      Alert.alert("Sync Failed", e.message || "Could not sync your Spotify library.");
+      showModal("Sync Failed", e.message || "Could not sync your Spotify library.");
     } finally {
       setIsSyncing(false);
     }
@@ -194,7 +310,7 @@ export default function SettingsScreen() {
     if (Platform.OS !== "web") {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     }
-    Alert.alert(
+    showModal(
       "Sign Out",
       "Are you sure you want to sign out?",
       [
@@ -208,6 +324,16 @@ export default function SettingsScreen() {
         },
       ]
     );
+  };
+
+  const getButtonStyle = (button: ModalButton) => {
+    if (button.style === 'destructive') {
+      return { color: Colors.dark.error };
+    }
+    if (button.style === 'cancel') {
+      return { color: theme.textSecondary };
+    }
+    return { color: Colors.dark.primary };
   };
 
   return (
@@ -261,6 +387,17 @@ export default function SettingsScreen() {
             onPress={handleConnectAppleMusic}
             value={getAppleMusicValue()}
           />
+          {appleMusic.state.isConnected ? (
+            <>
+              <View style={styles.rowSeparator} />
+              <SettingsRow
+                icon="refresh-cw"
+                label={isAppleSyncing ? "Syncing..." : "Sync Apple Music Library"}
+                description={isAppleSyncing ? "Importing playlists and songs" : "Pull playlists, songs, and artwork from Apple Music"}
+                onPress={isAppleSyncing ? undefined : handleSyncAppleMusic}
+              />
+            </>
+          ) : null}
           {!appleMusic.state.isConfigured ? (
             <View style={styles.configNote}>
               <ThemedText type="caption" secondary>
@@ -325,6 +462,53 @@ export default function SettingsScreen() {
           </ThemedText>
         </View>
       </Animated.View>
+
+      <Modal
+        visible={modalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setModalVisible(false)}
+      >
+        <Pressable
+          style={styles.modalOverlay}
+          onPress={() => setModalVisible(false)}
+        >
+          <Pressable
+            style={[styles.modalContainer, { backgroundColor: theme.backgroundSecondary }]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <ThemedText type="headline" style={[styles.modalTitle, { color: theme.text }]}>
+              {modalConfig.title}
+            </ThemedText>
+            <ThemedText type="body" style={[styles.modalMessage, { color: theme.textSecondary }]}>
+              {modalConfig.message}
+            </ThemedText>
+            <View style={[styles.modalButtons, { borderTopColor: theme.border }]}>
+              {modalConfig.buttons.map((button, index) => (
+                <Pressable
+                  key={index}
+                  style={[
+                    styles.modalButton,
+                    index > 0 ? { borderLeftWidth: 1, borderLeftColor: theme.border } : null,
+                  ]}
+                  onPress={() => handleModalButtonPress(button)}
+                >
+                  <ThemedText
+                    type="body"
+                    style={[
+                      styles.modalButtonText,
+                      getButtonStyle(button),
+                      button.style === 'cancel' ? { fontWeight: '400' } : { fontWeight: '600' },
+                    ]}
+                  >
+                    {button.text}
+                  </ThemedText>
+                </Pressable>
+              ))}
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </ScrollView>
   );
 }
@@ -362,5 +546,45 @@ const styles = StyleSheet.create({
   },
   version: {
     opacity: 0.5,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: Spacing.xl,
+  },
+  modalContainer: {
+    width: '100%',
+    maxWidth: 340,
+    borderRadius: 14,
+    overflow: 'hidden',
+  },
+  modalTitle: {
+    textAlign: 'center',
+    paddingTop: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
+  },
+  modalMessage: {
+    textAlign: 'center',
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.xl,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  modalButtons: {
+    flexDirection: 'row',
+    borderTopWidth: 1,
+  },
+  modalButton: {
+    flex: 1,
+    paddingVertical: Spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalButtonText: {
+    fontSize: 16,
+    textAlign: 'center',
   },
 });
