@@ -55,6 +55,7 @@ export default function SettingsScreen() {
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [isAppleSyncing, setIsAppleSyncing] = useState(false);
+  const [isAppleConnecting, setIsAppleConnecting] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [modalConfig, setModalConfig] = useState<ModalConfig>({
     title: '',
@@ -85,39 +86,38 @@ export default function SettingsScreen() {
 
   const loadMusicKitJS = useCallback((): Promise<void> => {
     return new Promise((resolve, reject) => {
-      if (typeof window !== 'undefined' && window.MusicKit) {
+      if (typeof window !== 'undefined' && window.MusicKit && typeof window.MusicKit.configure === 'function') {
         resolve();
         return;
       }
 
+      const onLoaded = () => {
+        document.removeEventListener('musickitloaded', onLoaded);
+        resolve();
+      };
+
+      document.addEventListener('musickitloaded', onLoaded);
+
       const existingScript = document.querySelector('script[src*="musickit"]');
-      if (existingScript) {
-        const checkReady = () => {
-          if (window.MusicKit) {
-            resolve();
-          } else {
-            setTimeout(checkReady, 100);
-          }
+      if (!existingScript) {
+        const script = document.createElement('script');
+        script.src = 'https://js-cdn.music.apple.com/musickit/v3/musickit.js';
+        script.async = true;
+        script.onerror = () => {
+          document.removeEventListener('musickitloaded', onLoaded);
+          reject(new Error('Failed to load MusicKit JS'));
         };
-        checkReady();
-        return;
+        document.head.appendChild(script);
       }
 
-      const script = document.createElement('script');
-      script.src = 'https://js-cdn.music.apple.com/musickit/v3/musickit.js';
-      script.async = true;
-      script.onload = () => {
-        const checkReady = () => {
-          if (window.MusicKit) {
-            resolve();
-          } else {
-            setTimeout(checkReady, 100);
-          }
-        };
-        checkReady();
-      };
-      script.onerror = () => reject(new Error('Failed to load MusicKit JS'));
-      document.head.appendChild(script);
+      setTimeout(() => {
+        document.removeEventListener('musickitloaded', onLoaded);
+        if (window.MusicKit && typeof window.MusicKit.configure === 'function') {
+          resolve();
+        } else {
+          reject(new Error('MusicKit JS timed out loading. Please try again.'));
+        }
+      }, 15000);
     });
   }, []);
 
@@ -153,9 +153,11 @@ export default function SettingsScreen() {
     }
 
     if (Platform.OS === "web") {
+      setIsAppleConnecting(true);
       try {
         const devToken = await appleMusic.getDeveloperToken();
         if (!devToken) {
+          setIsAppleConnecting(false);
           showModal("Error", "Could not get Apple Music developer token.");
           return;
         }
@@ -170,8 +172,10 @@ export default function SettingsScreen() {
         const music = window.MusicKit.getInstance();
         const userToken = await music.authorize();
         await appleMusic.connect(userToken);
+        setIsAppleConnecting(false);
         showModal("Apple Music Connected", "Your Apple Music account has been connected successfully!");
       } catch (e: any) {
+        setIsAppleConnecting(false);
         showModal("Connection Failed", e.message || "Could not connect to Apple Music.");
       }
     } else {
@@ -202,6 +206,7 @@ export default function SettingsScreen() {
   };
 
   const getAppleMusicDescription = () => {
+    if (isAppleConnecting) return "Connecting...";
     if (appleMusic.state.isConnected) return "Connected";
     if (appleMusic.state.isConfigured) return "Tap to connect";
     return "Credentials needed";
