@@ -109,8 +109,12 @@ export default function NowPlayingScreen() {
     repeatMode === "off" ? theme.textSecondary : theme.primary;
 
   const formatDuration = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
+    if (!seconds || !isFinite(seconds) || isNaN(seconds) || seconds < 0) {
+      return "0:00";
+    }
+    const s = Math.floor(seconds);
+    const mins = Math.floor(s / 60);
+    const secs = s % 60;
     return `${mins}:${String(secs).padStart(2, "0")}`;
   };
 

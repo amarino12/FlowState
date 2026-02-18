@@ -219,8 +219,12 @@ export function smartShuffle(songs: Song[]): Song[] {
 }
 
 export function formatDuration(seconds: number): string {
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
+  if (!seconds || !isFinite(seconds) || isNaN(seconds) || seconds < 0) {
+    return "0:00";
+  }
+  const s = Math.floor(seconds);
+  const mins = Math.floor(s / 60);
+  const secs = s % 60;
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 

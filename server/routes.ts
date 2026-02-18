@@ -503,50 +503,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let totalSongs = 0;
       const importedPlaylists = [];
 
-      for (const ap of applePlaylists) {
-        try {
-          const existing = await storage.findPlaylistByExternalId(userId, ap.sourceId, "apple_music");
-          let playlistId: string;
+      const BATCH_SIZE = 5;
+      for (let i = 0; i < applePlaylists.length; i += BATCH_SIZE) {
+        const batch = applePlaylists.slice(i, i + BATCH_SIZE);
+        const batchResults = await Promise.allSettled(
+          batch.map(async (ap: any) => {
+            const existing = await storage.findPlaylistByExternalId(userId, ap.sourceId, "apple_music");
+            let playlistId: string;
 
-          if (existing) {
-            playlistId = existing.id;
+            if (existing) {
+              playlistId = existing.id;
+            } else {
+              const playlist = await storage.createPlaylist(
+                userId,
+                ap.name,
+                ap.description || undefined,
+                ap.artworkUrl || undefined,
+                "apple_music",
+                ap.sourceId
+              );
+              playlistId = playlist.id;
+            }
+
+            let tracks: any[] = [];
+            try {
+              tracks = await fetchAppleTracks(developerToken, musicUserToken, ap.sourceId);
+              console.log(`Fetched ${tracks.length} tracks for playlist "${ap.name}"`);
+            } catch (trackErr: any) {
+              console.warn(`Skipping tracks for playlist "${ap.name}": ${trackErr.message}`);
+            }
+
+            for (const track of tracks) {
+              await storage.addSongToPlaylist(playlistId, {
+                title: track.title,
+                artist: track.artist,
+                album: track.album,
+                duration: track.duration,
+                artworkUrl: track.artworkUrl,
+                externalId: track.sourceId || track.id,
+                source: "apple_music",
+              });
+            }
+
+            const fullPlaylist = await storage.getPlaylistById(playlistId);
+            return { playlist: fullPlaylist, songCount: tracks.length };
+          })
+        );
+
+        for (const result of batchResults) {
+          if (result.status === "fulfilled") {
+            importedPlaylists.push(result.value.playlist);
+            totalSongs += result.value.songCount;
           } else {
-            const playlist = await storage.createPlaylist(
-              userId,
-              ap.name,
-              ap.description || undefined,
-              ap.artworkUrl || undefined,
-              "apple_music",
-              ap.sourceId
-            );
-            playlistId = playlist.id;
+            console.warn(`Skipping playlist in batch: ${result.reason?.message || result.reason}`);
           }
-
-          let tracks: any[] = [];
-          try {
-            tracks = await fetchAppleTracks(developerToken, musicUserToken, ap.sourceId);
-            console.log(`Fetched ${tracks.length} tracks for playlist "${ap.name}"`);
-          } catch (trackErr: any) {
-            console.warn(`Skipping tracks for playlist "${ap.name}": ${trackErr.message}`);
-          }
-
-          for (const track of tracks) {
-            await storage.addSongToPlaylist(playlistId, {
-              title: track.title,
-              artist: track.artist,
-              album: track.album,
-              duration: track.duration,
-              artworkUrl: track.artworkUrl,
-              externalId: track.sourceId || track.id,
-              source: "apple_music",
-            });
-            totalSongs++;
-          }
-
-          const fullPlaylist = await storage.getPlaylistById(playlistId);
-          importedPlaylists.push(fullPlaylist);
-        } catch (plErr: any) {
-          console.warn(`Skipping playlist "${ap.name}": ${plErr.message}`);
         }
       }
 
