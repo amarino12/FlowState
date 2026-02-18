@@ -106,21 +106,25 @@ The `smartShuffle` function in `data/mockData.ts`:
 - Uses PlayerContext for state management across the app
 - NowPlayingScreen added to RootStackNavigator with fullScreenModal presentation
 
-## Apple Music Playback Integration
-- **MusicKit JS Playback Service** (`client/services/musickit-playback.ts`):
-  - Loads MusicKit JS v3 in the browser and initializes with developer token
-  - Sets user token from AsyncStorage for authenticated playback
-  - Wraps queue/play/pause/skip/seek controls
-  - Tracks playback progress (currentTime/duration) via polling interval
-  - Fires callbacks on playback state changes and track changes
+## Apple Music Playback Integration (Popup Window Architecture)
+- **Architecture**: Uses a popup window (`window.open()`) to host MusicKit JS v3, communicating with the main app via `postMessage`. This avoids iframe/Expo web initialization issues.
+- **Player Page**: Backend serves `server/templates/musickit-player.html` at GET `/api/apple-music/player`. This is the standalone MusicKit player that runs in the popup.
+- **Playback Service** (`client/services/musickit-playback.ts`):
+  - `openPlayerSync()` — Opens the popup window synchronously (must be called within a user gesture handler to avoid browser blocking)
+  - `setQueueAndPlay(songIds, startIndex)` — Sends song IDs to popup, which configures MusicKit and starts playback
+  - `playMusic/pauseMusic/skipToNext/skipToPrevious/seekToTime` — Send control messages to popup via postMessage
+  - Receives playback state updates (isPlaying, currentTime, duration, currentTrackIndex) from popup every 500ms
+  - Handles `configured`, `playing`, `trackChange`, `playbackState` messages from popup
 - **PlayerContext Integration**:
+  - `play()` calls `openPlayerSync()` immediately (synchronous, within user tap) before any async work
   - Songs with `source: 'apple_music'` trigger real MusicKit playback on web
   - All UI controls (play/pause/skip/seek) drive MusicKit JS when playing Apple Music songs
   - `isMusicKitActive` flag tracks whether real playback is active
-  - `currentTime` and `duration` state updated in real-time from MusicKit
+  - `currentTime` and `duration` state updated in real-time from MusicKit popup
   - `seekTo(time)` function for progress bar interaction
 - **Song Type**: Extended with `source` and `sourceId` fields to identify Apple Music songs
 - **Limitation**: Real audio playback works on web only; native requires MusicKit framework not available in Expo Go
+- **Key Design Decision**: Popup opens synchronously on user interaction to avoid browser popup blockers. MusicKit configuration happens asynchronously after the popup loads.
 
 ## Apple MusicKit Integration
 - **Status**: Prepared and ready for credentials
