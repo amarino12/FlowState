@@ -1,0 +1,101 @@
+{
+  "id": "b117a6e5-bccb-4285-9295-bbb1a304d479",
+  "createdAt": "2026-02-18T22:01:29.204Z",
+  "runtimeVersion": "exposdk:54.0.0",
+  "launchAsset": {
+    "key": "bundle-1771452089204-18247",
+    "contentType": "application/javascript",
+    "url": "https://4a9f6496-318e-42be-937c-1c842e1198ad-00-3byj7j7lyasft.worf.replit.dev/1771452089204-18247/_expo/static/js/ios/bundle.js"
+  },
+  "assets": [],
+  "metadata": {},
+  "extra": {
+    "eas": {},
+    "expoClient": {
+      "name": "FlowState",
+      "slug": "flowstate",
+      "version": "1.0.0",
+      "orientation": "portrait",
+      "icon": "./assets/images/icon.png",
+      "scheme": "flowstate",
+      "userInterfaceStyle": "dark",
+      "newArchEnabled": true,
+      "ios": {
+        "supportsTablet": true,
+        "bundleIdentifier": "com.flowstate.app"
+      },
+      "android": {
+        "adaptiveIcon": {
+          "backgroundColor": "#0A0A0A",
+          "foregroundImage": "./assets/images/icon.png",
+          "foregroundImageUrl": "https://4a9f6496-318e-42be-937c-1c842e1198ad-00-3byj7j7lyasft.worf.replit.dev/assets/./assets/images/icon.png"
+        },
+        "package": "com.flowstate.app",
+        "edgeToEdgeEnabled": true,
+        "predictiveBackGestureEnabled": false
+      },
+      "web": {
+        "output": "single",
+        "favicon": "./assets/images/icon.png"
+      },
+      "plugins": [
+        [
+          "expo-splash-screen",
+          {
+            "image": "./assets/images/splash-icon.png",
+            "imageWidth": 200,
+            "resizeMode": "contain",
+            "backgroundColor": "#0A0A0A",
+            "dark": {
+              "backgroundColor": "#0A0A0A"
+            }
+          }
+        ],
+        "expo-web-browser"
+      ],
+      "experiments": {
+        "reactCompiler": true
+      },
+      "_internal": {
+        "isDebug": false,
+        "projectRoot": "/home/runner/workspace",
+        "dynamicConfigPath": {},
+        "staticConfigPath": "/home/runner/workspace/app.json",
+        "packageJsonPath": "/home/runner/workspace/package.json",
+        "pluginHistory": {
+          "expo-splash-screen": {
+            "name": "expo-splash-screen",
+            "version": "31.0.11"
+          },
+          "expo-web-browser": {
+            "name": "expo-web-browser",
+            "version": "15.0.9"
+          }
+        }
+      },
+      "sdkVersion": "54.0.0",
+      "platforms": [
+        "ios",
+        "android",
+        "web"
+      ],
+      "androidStatusBar": {
+        "backgroundColor": "#0A0A0A"
+      },
+      "iconUrl": "https://4a9f6496-318e-42be-937c-1c842e1198ad-00-3byj7j7lyasft.worf.replit.dev/assets/./assets/images/icon.png",
+      "hostUri": "4a9f6496-318e-42be-937c-1c842e1198ad-00-3byj7j7lyasft.worf.replit.dev/ios"
+    },
+    "expoGo": {
+      "debuggerHost": "4a9f6496-318e-42be-937c-1c842e1198ad-00-3byj7j7lyasft.worf.replit.dev/ios",
+      "developer": {
+        "tool": "expo-cli",
+        "projectRoot": "/home/runner/workspace"
+      },
+      "packagerOpts": {
+        "dev": false
+      },
+      "mainModuleName": "client/index"
+    },
+    "scopeKey": "@anonymous/flowstate-9d26b299-7929-4234-9494-2ed7cfe107ba"
+  }
+}
