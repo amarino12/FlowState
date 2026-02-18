@@ -107,27 +107,49 @@ function getArtworkUrl(
   return artwork.url.replace("{w}", String(size)).replace("{h}", String(size));
 }
 
+const API_BASE = "https://api.music.apple.com";
+
+async function fetchAllPages<T>(
+  initialUrl: string,
+  headers: Record<string, string>,
+  extractData: (json: any) => T[]
+): Promise<T[]> {
+  const allItems: T[] = [];
+  let url: string | null = initialUrl;
+
+  while (url) {
+    const fullUrl = url.startsWith("http") ? url : `${API_BASE}${url}`;
+    const response = await fetch(fullUrl, { headers });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`Apple Music API error: ${response.status} - ${errorText}`);
+    }
+
+    const json = await response.json();
+    const items = extractData(json);
+    allItems.push(...items);
+
+    url = json.next || null;
+  }
+
+  return allItems;
+}
+
 export async function fetchUserPlaylists(
   developerToken: string,
   musicUserToken: string
 ): Promise<any[]> {
-  const response = await fetch(
-    "https://api.music.apple.com/v1/me/library/playlists?limit=50",
-    {
-      headers: {
-        Authorization: `Bearer ${developerToken}`,
-        "Music-User-Token": musicUserToken,
-      },
-    }
+  const headers = {
+    Authorization: `Bearer ${developerToken}`,
+    "Music-User-Token": musicUserToken,
+  };
+
+  const playlists = await fetchAllPages<AppleMusicPlaylist>(
+    `${API_BASE}/v1/me/library/playlists?limit=100`,
+    headers,
+    (json) => json.data || []
   );
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Apple Music API error: ${response.status} - ${errorText}`);
-  }
-
-  const data = await response.json();
-  const playlists: AppleMusicPlaylist[] = data.data || [];
 
   return playlists.map((p) => ({
     id: `am_${p.id}`,
@@ -145,23 +167,16 @@ export async function fetchPlaylistTracks(
   musicUserToken: string,
   playlistId: string
 ): Promise<any[]> {
-  const response = await fetch(
-    `https://api.music.apple.com/v1/me/library/playlists/${playlistId}/tracks?limit=100`,
-    {
-      headers: {
-        Authorization: `Bearer ${developerToken}`,
-        "Music-User-Token": musicUserToken,
-      },
-    }
+  const headers = {
+    Authorization: `Bearer ${developerToken}`,
+    "Music-User-Token": musicUserToken,
+  };
+
+  const tracks = await fetchAllPages<AppleMusicSong>(
+    `${API_BASE}/v1/me/library/playlists/${playlistId}/tracks?limit=100`,
+    headers,
+    (json) => json.data || []
   );
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Apple Music API error: ${response.status} - ${errorText}`);
-  }
-
-  const data = await response.json();
-  const tracks: AppleMusicSong[] = data.data || [];
 
   return tracks.map((t) => ({
     id: `am_${t.id}`,
@@ -181,23 +196,16 @@ export async function fetchUserLibrarySongs(
   limit: number = 100,
   offset: number = 0
 ): Promise<any[]> {
-  const response = await fetch(
-    `https://api.music.apple.com/v1/me/library/songs?limit=${limit}&offset=${offset}`,
-    {
-      headers: {
-        Authorization: `Bearer ${developerToken}`,
-        "Music-User-Token": musicUserToken,
-      },
-    }
+  const headers = {
+    Authorization: `Bearer ${developerToken}`,
+    "Music-User-Token": musicUserToken,
+  };
+
+  const tracks = await fetchAllPages<AppleMusicSong>(
+    `${API_BASE}/v1/me/library/songs?limit=${Math.min(limit, 100)}&offset=${offset}`,
+    headers,
+    (json) => json.data || []
   );
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Apple Music API error: ${response.status} - ${errorText}`);
-  }
-
-  const data = await response.json();
-  const tracks: AppleMusicSong[] = data.data || [];
 
   return tracks.map((t) => ({
     id: `am_${t.id}`,
@@ -219,7 +227,7 @@ export async function searchCatalog(
 ): Promise<any[]> {
   const encoded = encodeURIComponent(term);
   const response = await fetch(
-    `https://api.music.apple.com/v1/catalog/${storefront}/search?term=${encoded}&types=songs&limit=${limit}`,
+    `${API_BASE}/v1/catalog/${storefront}/search?term=${encoded}&types=songs&limit=${limit}`,
     {
       headers: {
         Authorization: `Bearer ${developerToken}`,
