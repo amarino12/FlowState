@@ -1,5 +1,15 @@
 import { Platform } from "react-native";
 
+export const Gradients = {
+  primary: ["#9333EA", "#A855F7", "#C084FC"] as const,
+  primaryButton: ["#9333EA", "#A855F7"] as const,
+  hero: ["#7C3AED", "#A855F7", "#C084FC"] as const,
+  heroDark: ["#1A0A2E", "#2D1B69", "#1A1A2E"] as const,
+  heroLight: ["#F3E8FF", "#EDE9FE", "#F5F3FF"] as const,
+  warm: ["#A855F7", "#EC4899"] as const,
+  accent: ["#8B5CF6", "#6366F1"] as const,
+};
+
 export const Colors = {
   light: {
     text: "#1A1A1A",
@@ -9,7 +19,10 @@ export const Colors = {
     tabIconSelected: "#A855F7",
     link: "#A855F7",
     primary: "#A855F7",
+    primaryLight: "#E9D5FF",
+    primarySubtle: "#F3E8FF",
     error: "#FF4D6A",
+    success: "#22C55E",
     backgroundRoot: "#F5F5F7",
     backgroundDefault: "#FFFFFF",
     backgroundSecondary: "#F0F0F2",
@@ -19,16 +32,19 @@ export const Colors = {
   dark: {
     text: "#FFFFFF",
     textSecondary: "#B3B3B3",
-    buttonText: "#0A0A0A",
+    buttonText: "#FFFFFF",
     tabIconDefault: "#666666",
     tabIconSelected: "#A855F7",
     link: "#A855F7",
     primary: "#A855F7",
+    primaryLight: "#3B1F6E",
+    primarySubtle: "#1A0A2E",
     error: "#FF4D6A",
+    success: "#22C55E",
     backgroundRoot: "#0A0A0A",
-    backgroundDefault: "#1A1A1A",
-    backgroundSecondary: "#2A2A2A",
-    backgroundTertiary: "#353535",
+    backgroundDefault: "#141414",
+    backgroundSecondary: "#1E1E1E",
+    backgroundTertiary: "#2A2A2A",
     border: "#2A2A2A",
   },
 };

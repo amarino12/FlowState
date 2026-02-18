@@ -1,29 +1,34 @@
-import React, { useState, useCallback } from "react";
-import { StyleSheet, View, FlatList, RefreshControl } from "react-native";
+import React, { useState, useCallback, useMemo } from "react";
+import { StyleSheet, View, FlatList, RefreshControl, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import Animated, { FadeIn } from "react-native-reanimated";
+import Animated, { FadeInUp } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
+import { LinearGradient } from "expo-linear-gradient";
 
 import { ThemedText } from "@/components/ThemedText";
-import { ThemedView } from "@/components/ThemedView";
-import { EmptyState } from "@/components/EmptyState";
 import { ShuffleHistoryCard } from "@/components/ShuffleHistoryCard";
 import { Card } from "@/components/Card";
-import { Button } from "@/components/Button";
 import { useTheme } from "@/hooks/useTheme";
 import { usePlayer } from "@/contexts/PlayerContext";
 import { usePlaylists } from "@/contexts/PlaylistContext";
-import { Spacing, BorderRadius } from "@/constants/theme";
+import { Spacing, BorderRadius, Gradients } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { smartShuffle } from "@/data/mockData";
 import { ShuffleHistory } from "@/types/music";
 import { Feather } from "@expo/vector-icons";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+
+function getGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -36,6 +41,8 @@ export default function HomeScreen() {
   
   const [refreshing, setRefreshing] = useState(false);
   const [isShuffling, setIsShuffling] = useState(false);
+
+  const greeting = useMemo(() => getGreeting(), []);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -77,51 +84,84 @@ export default function HomeScreen() {
   };
 
   const totalSongs = playlists.reduce((acc, p) => acc + p.songs.length, 0);
+  const totalShuffles = shuffleHistory.length;
 
   const renderHeader = () => (
-    <Animated.View entering={FadeIn.duration(400)} style={styles.header}>
-      <View style={styles.welcomeSection}>
-        <ThemedText type="h3">Welcome back</ThemedText>
+    <View style={styles.header}>
+      <Animated.View entering={FadeInUp.duration(400).delay(0)} style={styles.welcomeSection}>
+        <ThemedText type="h3">{greeting}</ThemedText>
         <ThemedText type="body" secondary style={styles.subtitle}>
-          Ready for a fresh shuffle?
+          {"Let's find your perfect mix"}
         </ThemedText>
-      </View>
+      </Animated.View>
 
-      <Card
-        elevation={1}
-        style={styles.quickActionCard}
-        onPress={() => navigation.navigate("Main", { screen: "PlaylistsTab" })}
-      >
-        <View style={styles.quickActionContent}>
-          <View style={[styles.quickActionIcon, { backgroundColor: theme.backgroundSecondary }]}>
-            <Feather name="music" size={20} color={theme.primary} />
-          </View>
-          <View style={styles.quickActionText}>
-            <ThemedText type="headline">Your Playlists</ThemedText>
-            <ThemedText type="caption" secondary>
-              {playlists.length} playlists with {totalSongs} songs
-            </ThemedText>
-          </View>
-          <Feather name="chevron-right" size={20} color={theme.textSecondary} />
+      <Animated.View entering={FadeInUp.duration(400).delay(100)} style={styles.statsRow}>
+        <View style={[styles.statCard, { backgroundColor: theme.backgroundDefault }]}>
+          <Feather name="list" size={20} color={theme.primary} />
+          <ThemedText type="h4" style={styles.statNumber}>{playlists.length}</ThemedText>
+          <ThemedText type="caption" secondary>{"Playlists"}</ThemedText>
         </View>
-      </Card>
-
-      <Button 
-        onPress={handleShuffleAll} 
-        style={styles.shuffleAllButton}
-        disabled={isShuffling || totalSongs === 0}
-      >
-        <View style={styles.shuffleAllContent}>
-          <Feather name="shuffle" size={20} color={theme.buttonText} />
-          <ThemedText type="body" style={{ color: theme.buttonText, fontWeight: "600", marginLeft: Spacing.sm }}>
-            Shuffle All Songs
-          </ThemedText>
+        <View style={[styles.statCard, { backgroundColor: theme.backgroundDefault }]}>
+          <Feather name="music" size={20} color={theme.primary} />
+          <ThemedText type="h4" style={styles.statNumber}>{totalSongs}</ThemedText>
+          <ThemedText type="caption" secondary>{"Songs"}</ThemedText>
         </View>
-      </Button>
+        <View style={[styles.statCard, { backgroundColor: theme.backgroundDefault }]}>
+          <Feather name="shuffle" size={20} color={theme.primary} />
+          <ThemedText type="h4" style={styles.statNumber}>{totalShuffles}</ThemedText>
+          <ThemedText type="caption" secondary>{"Shuffles"}</ThemedText>
+        </View>
+      </Animated.View>
 
-      <View style={styles.favoritesSection}>
+      <Animated.View entering={FadeInUp.duration(400).delay(200)}>
+        <Pressable
+          onPress={handleShuffleAll}
+          disabled={isShuffling || totalSongs === 0}
+          style={[styles.heroCard, { opacity: isShuffling || totalSongs === 0 ? 0.5 : 1 }]}
+        >
+          <LinearGradient
+            colors={Gradients.primaryButton as unknown as string[]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.heroGradient}
+          >
+            <Feather name="shuffle" size={28} color="#FFFFFF" />
+            <View style={styles.heroTextContainer}>
+              <ThemedText type="headline" style={styles.heroTitle}>
+                {"Shuffle All Songs"}
+              </ThemedText>
+              <ThemedText type="small" style={styles.heroSubtitle}>
+                {totalSongs > 0 ? `Mix all ${totalSongs} songs together` : "Add songs to get started"}
+              </ThemedText>
+            </View>
+          </LinearGradient>
+        </Pressable>
+      </Animated.View>
+
+      <Animated.View entering={FadeInUp.duration(400).delay(300)}>
+        <Card
+          elevation={1}
+          style={styles.quickActionCard}
+          onPress={() => navigation.navigate("Main", { screen: "PlaylistsTab" })}
+        >
+          <View style={styles.quickActionContent}>
+            <View style={[styles.quickActionIcon, { backgroundColor: theme.primarySubtle }]}>
+              <Feather name="music" size={20} color={theme.primary} />
+            </View>
+            <View style={styles.quickActionText}>
+              <ThemedText type="headline">{"Your Playlists"}</ThemedText>
+              <ThemedText type="caption" secondary>
+                {`${playlists.length} playlists with ${totalSongs} songs`}
+              </ThemedText>
+            </View>
+            <Feather name="chevron-right" size={20} color={theme.textSecondary} />
+          </View>
+        </Card>
+      </Animated.View>
+
+      <Animated.View entering={FadeInUp.duration(400).delay(400)} style={styles.favoritesSection}>
         <ThemedText type="headline" style={styles.sectionTitle}>
-          Favorite Shuffles
+          {"Favorite Shuffles"}
         </ThemedText>
         {favoriteShuffles.length > 0 ? (
           favoriteShuffles.map((fav, i) => (
@@ -136,23 +176,32 @@ export default function HomeScreen() {
           ))
         ) : (
           <ThemedText type="body" secondary style={styles.emptyFavoritesText}>
-            Tap the heart on any shuffle to save it here
+            {"Tap the heart on any shuffle to save it here"}
           </ThemedText>
         )}
-      </View>
+      </Animated.View>
 
       {shuffleHistory.length > 0 ? (
-        <ThemedText type="headline" style={styles.sectionTitle}>
-          Recent Shuffles
-        </ThemedText>
+        <Animated.View entering={FadeInUp.duration(400).delay(500)}>
+          <View style={styles.sectionHeaderRow}>
+            <View style={[styles.accentBar, { backgroundColor: theme.primary }]} />
+            <ThemedText type="headline">{"Recent Shuffles"}</ThemedText>
+          </View>
+        </Animated.View>
       ) : null}
-    </Animated.View>
+    </View>
   );
 
   const renderEmptyHistory = () => (
     <View style={styles.emptyHistoryContainer}>
+      <View style={[styles.emptyIconContainer, { backgroundColor: theme.primarySubtle }]}>
+        <Feather name="shuffle" size={28} color={theme.primary} />
+      </View>
       <ThemedText type="body" secondary style={styles.emptyHistoryText}>
-        Tap "Shuffle All Songs" to start mixing your music!
+        {"Hit shuffle to start mixing your music!"}
+      </ThemedText>
+      <ThemedText type="caption" secondary style={styles.emptyHistorySubtext}>
+        {"Your recent shuffles will appear here"}
       </ThemedText>
     </View>
   );
@@ -204,17 +253,52 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: Spacing.lg,
   },
-  emptyListContent: {
-    flex: 1,
-    justifyContent: "center",
-  },
   header: {
     marginBottom: Spacing.lg,
   },
   welcomeSection: {
-    marginBottom: Spacing.xl,
+    marginBottom: Spacing.lg,
   },
   subtitle: {
+    marginTop: Spacing.xs,
+  },
+  statsRow: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+    marginBottom: Spacing.xl,
+  },
+  statCard: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.md,
+    gap: Spacing.xs,
+  },
+  statNumber: {
+    fontWeight: "700",
+  },
+  heroCard: {
+    marginBottom: Spacing["2xl"],
+    borderRadius: BorderRadius.xl,
+    overflow: "hidden",
+  },
+  heroGradient: {
+    height: 120,
+    borderRadius: BorderRadius.xl,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.xl,
+    gap: Spacing.lg,
+  },
+  heroTextContainer: {
+    flex: 1,
+  },
+  heroTitle: {
+    color: "#FFFFFF",
+    fontWeight: "700",
+  },
+  heroSubtitle: {
+    color: "rgba(255,255,255,0.8)",
     marginTop: Spacing.xs,
   },
   quickActionCard: {
@@ -235,25 +319,41 @@ const styles = StyleSheet.create({
   quickActionText: {
     flex: 1,
   },
+  sectionHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  accentBar: {
+    width: 4,
+    height: 20,
+    borderRadius: 2,
+  },
   sectionTitle: {
     marginBottom: Spacing.md,
   },
   separator: {
     height: Spacing.md,
   },
-  shuffleAllButton: {
-    marginBottom: Spacing["2xl"],
-  },
-  shuffleAllContent: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
   emptyHistoryContainer: {
-    paddingVertical: Spacing.xl,
+    paddingVertical: Spacing["3xl"],
     alignItems: "center",
+  },
+  emptyIconContainer: {
+    width: 56,
+    height: 56,
+    borderRadius: BorderRadius.full,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: Spacing.md,
   },
   emptyHistoryText: {
     textAlign: "center",
+  },
+  emptyHistorySubtext: {
+    textAlign: "center",
+    marginTop: Spacing.xs,
   },
   favoriteItem: {
     marginBottom: Spacing.md,
