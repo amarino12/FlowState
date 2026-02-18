@@ -23,11 +23,6 @@ import { Spacing, Colors } from "@/constants/theme";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
-declare global {
-  interface Window {
-    MusicKit: any;
-  }
-}
 
 interface ModalButton {
   text: string;
@@ -84,42 +79,23 @@ export default function SettingsScreen() {
     spotify.checkStatus();
   }, []);
 
-  const loadMusicKitJS = useCallback((): Promise<void> => {
-    return new Promise((resolve, reject) => {
-      if (typeof window !== 'undefined' && window.MusicKit && typeof window.MusicKit.configure === 'function') {
-        resolve();
-        return;
-      }
-
-      const onLoaded = () => {
-        document.removeEventListener('musickitloaded', onLoaded);
-        resolve();
-      };
-
-      document.addEventListener('musickitloaded', onLoaded);
-
-      const existingScript = document.querySelector('script[src*="musickit"]');
-      if (!existingScript) {
-        const script = document.createElement('script');
-        script.src = 'https://js-cdn.music.apple.com/musickit/v3/musickit.js';
-        script.async = true;
-        script.onerror = () => {
-          document.removeEventListener('musickitloaded', onLoaded);
-          reject(new Error('Failed to load MusicKit JS'));
-        };
-        document.head.appendChild(script);
-      }
-
-      setTimeout(() => {
-        document.removeEventListener('musickitloaded', onLoaded);
-        if (window.MusicKit && typeof window.MusicKit.configure === 'function') {
-          resolve();
-        } else {
-          reject(new Error('MusicKit JS timed out loading. Please try again.'));
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const handleMessage = async (event: MessageEvent) => {
+      if (event.data?.type === "apple-music-callback" && event.data.userToken) {
+        try {
+          await appleMusic.connect(event.data.userToken);
+          setIsAppleConnecting(false);
+          showModal("Apple Music Connected", "Your Apple Music account has been connected successfully!");
+        } catch (e: any) {
+          setIsAppleConnecting(false);
+          showModal("Connection Failed", e.message || "Could not connect to Apple Music.");
         }
-      }, 15000);
-    });
-  }, []);
+      }
+    };
+    window.addEventListener("message", handleMessage);
+    return () => window.removeEventListener("message", handleMessage);
+  }, [appleMusic, showModal]);
 
   const handleConnectAppleMusic = async () => {
     if (Platform.OS !== "web") {
@@ -152,37 +128,15 @@ export default function SettingsScreen() {
       return;
     }
 
+    setIsAppleConnecting(true);
+
     if (Platform.OS === "web") {
-      setIsAppleConnecting(true);
-      try {
-        const devToken = await appleMusic.getDeveloperToken();
-        if (!devToken) {
-          setIsAppleConnecting(false);
-          showModal("Error", "Could not get Apple Music developer token.");
-          return;
-        }
-
-        await loadMusicKitJS();
-
-        await window.MusicKit.configure({
-          developerToken: devToken,
-          app: { name: 'FlowState', build: '1.0.0' },
-        });
-
-        const music = window.MusicKit.getInstance();
-        const userToken = await music.authorize();
-        await appleMusic.connect(userToken);
-        setIsAppleConnecting(false);
-        showModal("Apple Music Connected", "Your Apple Music account has been connected successfully!");
-      } catch (e: any) {
-        setIsAppleConnecting(false);
-        showModal("Connection Failed", e.message || "Could not connect to Apple Music.");
-      }
+      const authUrl = `${getApiUrl()}api/apple-music/auth-page`;
+      window.open(authUrl, "apple-music-auth", "width=500,height=600,left=200,top=100");
     } else {
-      showModal(
-        "Apple Music",
-        "Apple Music authorization works best on the web version of FlowState. Please open the app in a web browser to connect your Apple Music account."
-      );
+      const authUrl = `${getApiUrl()}api/apple-music/auth-page`;
+      await WebBrowser.openBrowserAsync(authUrl);
+      setIsAppleConnecting(false);
     }
   };
 

@@ -1,5 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "node:http";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { hash, compare } from "bcrypt";
 import jwt from "jsonwebtoken";
 import { storage } from "./storage";
@@ -378,6 +380,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Record shuffle error:", error);
       res.status(500).json({ message: "Failed to record shuffle" });
+    }
+  });
+
+  app.get("/api/apple-music/auth-page", (req, res) => {
+    const token = generateDeveloperToken();
+    if (!token) {
+      return res.status(503).send("Apple Music is not configured.");
+    }
+
+    try {
+      const templatePath = join(__dirname, "templates", "apple-music-auth.html");
+      let html = readFileSync(templatePath, "utf-8");
+      html = html.replace("{{DEVELOPER_TOKEN}}", token);
+      res.setHeader("Content-Type", "text/html");
+      res.send(html);
+    } catch (error: any) {
+      console.error("Failed to serve Apple Music auth page:", error);
+      res.status(500).send("Failed to load auth page");
     }
   });
 
