@@ -96,20 +96,25 @@ export async function initMusicKit(): Promise<any> {
 
       await loadMusicKitScript();
 
+      console.log('[MusicKit] Configuring with developer token...');
       await window.MusicKit.configure({
         developerToken: devToken,
         app: { name: 'FlowState', build: '1.0.0' },
       });
 
       musicKitInstance = window.MusicKit.getInstance();
+      console.log('[MusicKit] Got instance, setting up user token...');
 
       const userToken = await AsyncStorage.getItem(APPLE_TOKEN_KEY);
       if (userToken) {
         try {
           musicKitInstance.musicUserToken = userToken;
+          console.log('[MusicKit] User token set successfully');
         } catch (e) {
           console.log('[MusicKit] Could not set user token:', e);
         }
+      } else {
+        console.log('[MusicKit] No stored user token found');
       }
 
       musicKitInstance.addEventListener('playbackStateDidChange', handlePlaybackStateChange);
@@ -117,8 +122,10 @@ export async function initMusicKit(): Promise<any> {
 
       console.log('[MusicKit] Initialized successfully');
       return musicKitInstance;
-    } catch (e) {
-      console.error('[MusicKit] Init failed:', e);
+    } catch (e: any) {
+      console.error('[MusicKit] Init failed:', e?.message || e?.name || JSON.stringify(e) || e);
+      musicKitInstance = null;
+      initPromise = null;
       return null;
     } finally {
       isInitializing = false;
@@ -131,7 +138,7 @@ export async function initMusicKit(): Promise<any> {
 function handlePlaybackStateChange() {
   if (!musicKitInstance || !playbackCallback) return;
   const state = musicKitInstance.playbackState;
-  const isPlaying = state === window.MusicKit.PlaybackStates.playing;
+  const isPlaying = state === window.MusicKit.PlaybackStates?.playing;
 
   playbackCallback({
     isPlaying,
@@ -182,48 +189,52 @@ export async function setQueueAndPlay(
   startIndex: number = 0
 ): Promise<boolean> {
   const mk = await initMusicKit();
-  if (!mk) return false;
+  if (!mk) {
+    console.error('[MusicKit] Cannot play - MusicKit not initialized');
+    return false;
+  }
+
+  console.log(`[MusicKit] setQueueAndPlay called with ${songIds.length} songs, startIndex=${startIndex}`);
+  console.log('[MusicKit] First few IDs:', songIds.slice(0, 3));
 
   try {
-    const librarySongIds = songIds.filter(id => !id.startsWith('am_catalog_'));
-    const catalogSongIds = songIds.filter(id => id.startsWith('am_catalog_'));
-
-    let queueItems: any[] = [];
-
-    if (librarySongIds.length > 0) {
-      queueItems = songIds.map(id => {
-        if (id.startsWith('am_catalog_')) {
-          return { song: id };
-        }
-        return { libraryItem: id };
-      });
-
-      await mk.setQueue({ items: queueItems });
-    } else if (catalogSongIds.length > 0) {
-      await mk.setQueue({ songs: catalogSongIds });
-    }
-
-    if (startIndex > 0) {
-      await mk.changeToMediaAtIndex(startIndex);
-    }
-
+    await mk.setQueue({ songs: songIds, startWith: startIndex });
+    console.log('[MusicKit] Queue set successfully, starting playback...');
     await mk.play();
     startProgressTracking();
+    console.log('[MusicKit] Playback started');
     return true;
-  } catch (e) {
-    console.error('[MusicKit] Failed to set queue and play:', e);
+  } catch (e: any) {
+    console.error('[MusicKit] setQueue with songs[] failed:', e?.message || e);
 
     try {
-      const firstId = songIds[startIndex] || songIds[0];
-      if (firstId) {
-        await mk.setQueue({ song: firstId });
+      console.log('[MusicKit] Trying fallback: single song at startIndex');
+      const singleId = songIds[startIndex] || songIds[0];
+      if (singleId) {
+        await mk.setQueue({ song: singleId });
         await mk.play();
         startProgressTracking();
+        console.log('[MusicKit] Fallback single-song playback started');
         return true;
       }
-    } catch (e2) {
-      console.error('[MusicKit] Fallback play also failed:', e2);
+    } catch (e2: any) {
+      console.error('[MusicKit] Fallback single-song also failed:', e2?.message || e2);
     }
+
+    try {
+      console.log('[MusicKit] Trying catalog URL fallback...');
+      const singleId = songIds[startIndex] || songIds[0];
+      if (singleId) {
+        await mk.setQueue({ url: `https://api.music.apple.com/v1/me/library/songs/${singleId}` });
+        await mk.play();
+        startProgressTracking();
+        console.log('[MusicKit] URL-based playback started');
+        return true;
+      }
+    } catch (e3: any) {
+      console.error('[MusicKit] URL fallback also failed:', e3?.message || e3);
+    }
+
     return false;
   }
 }
@@ -234,8 +245,8 @@ export async function playMusic(): Promise<void> {
   try {
     await mk.play();
     startProgressTracking();
-  } catch (e) {
-    console.error('[MusicKit] Play error:', e);
+  } catch (e: any) {
+    console.error('[MusicKit] Play error:', e?.message || e);
   }
 }
 
@@ -245,8 +256,8 @@ export async function pauseMusic(): Promise<void> {
   try {
     await mk.pause();
     stopProgressTracking();
-  } catch (e) {
-    console.error('[MusicKit] Pause error:', e);
+  } catch (e: any) {
+    console.error('[MusicKit] Pause error:', e?.message || e);
   }
 }
 
@@ -255,8 +266,8 @@ export async function skipToNext(): Promise<void> {
   if (!mk) return;
   try {
     await mk.skipToNextItem();
-  } catch (e) {
-    console.error('[MusicKit] Skip next error:', e);
+  } catch (e: any) {
+    console.error('[MusicKit] Skip next error:', e?.message || e);
   }
 }
 
@@ -265,8 +276,8 @@ export async function skipToPrevious(): Promise<void> {
   if (!mk) return;
   try {
     await mk.skipToPreviousItem();
-  } catch (e) {
-    console.error('[MusicKit] Skip previous error:', e);
+  } catch (e: any) {
+    console.error('[MusicKit] Skip previous error:', e?.message || e);
   }
 }
 
@@ -275,8 +286,8 @@ export async function seekToTime(time: number): Promise<void> {
   if (!mk) return;
   try {
     await mk.seekToTime(time);
-  } catch (e) {
-    console.error('[MusicKit] Seek error:', e);
+  } catch (e: any) {
+    console.error('[MusicKit] Seek error:', e?.message || e);
   }
 }
 
@@ -286,8 +297,8 @@ export async function stopMusic(): Promise<void> {
   try {
     await mk.stop();
     stopProgressTracking();
-  } catch (e) {
-    console.error('[MusicKit] Stop error:', e);
+  } catch (e: any) {
+    console.error('[MusicKit] Stop error:', e?.message || e);
   }
 }
 
