@@ -13,82 +13,102 @@ type PlaybackStateCallback = (state: {
 
 type TrackChangeCallback = (trackIndex: number) => void;
 
-let playerWindow: Window | null = null;
-let isConfigured = false;
+let musicInstance: any = null;
+let configured = false;
 let configuring = false;
+let scriptLoaded = false;
+let scriptLoading = false;
 let playbackCallback: PlaybackStateCallback | null = null;
 let trackChangeCallback: TrackChangeCallback | null = null;
-let messageListenerSetup = false;
-let pendingPlay: { songIds: string[]; startIndex: number; resolve: (v: boolean) => void } | null = null;
+let progressInterval: ReturnType<typeof setInterval> | null = null;
 
-function sendToPlayer(action: string, data: Record<string, any> = {}) {
-  if (!playerWindow || playerWindow.closed) return;
-  playerWindow.postMessage({ source: 'musickit-host', action, ...data }, '*');
+function getMusicKit(): any {
+  if (typeof window === 'undefined') return null;
+  return (window as any).MusicKit;
 }
 
-function setupMessageListener() {
-  if (typeof window === 'undefined' || messageListenerSetup) return;
-  messageListenerSetup = true;
+function loadMusicKitScript(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (scriptLoaded) { resolve(); return; }
+    if (typeof window === 'undefined') { reject(new Error('No window')); return; }
 
-  window.addEventListener('message', (event) => {
-    const msg = event.data;
-    if (!msg || msg.source !== 'musickit-player') return;
-
-    switch (msg.type) {
-      case 'playbackState':
-        if (playbackCallback) {
-          playbackCallback({
-            isPlaying: msg.isPlaying,
-            currentTime: msg.currentTime || 0,
-            duration: msg.duration || 0,
-            currentTrackIndex: msg.currentTrackIndex || 0,
-          });
-        }
-        break;
-
-      case 'trackChange':
-        if (trackChangeCallback) {
-          trackChangeCallback(msg.currentTrackIndex || 0);
-        }
-        break;
-
-      case 'configured':
-        if (msg.success) {
-          isConfigured = true;
-          configuring = false;
-          console.log('[MusicKit] Configured successfully');
-          if (pendingPlay) {
-            const pp = pendingPlay;
-            pendingPlay = null;
-            doSetQueueAndPlay(pp.songIds, pp.startIndex).then(pp.resolve);
-          }
-        } else {
-          isConfigured = false;
-          configuring = false;
-          console.error('[MusicKit] Configuration failed:', msg.error);
-          if (pendingPlay) {
-            pendingPlay.resolve(false);
-            pendingPlay = null;
-          }
-        }
-        break;
-
-      case 'playing':
-        console.log('[MusicKit] Playback started');
-        break;
-
-      case 'ready':
-        console.log('[MusicKit] Player window ready');
-        break;
-
-      case 'log':
-        console.log('[MusicKit-player]', msg.message);
-        break;
-
-      case 'error':
-        console.error('[MusicKit-player]', msg.message);
-        break;
+    const MK = getMusicKit();
+    if (MK && typeof MK.configure === 'function') {
+      scriptLoaded = true;
+      resolve();
+      return;
     }
+
+    if (scriptLoading) {
+      const check = setInterval(() => {
+        const mk = getMusicKit();
+        if (mk && typeof mk.configure === 'function') {
+          clearInterval(check);
+          scriptLoaded = true;
+          resolve();
+        }
+      }, 200);
+      setTimeout(() => { clearInterval(check); reject(new Error('Timeout waiting for MusicKit')); }, 25000);
+      return;
+    }
+
+    scriptLoading = true;
+
+    const existing = document.querySelector('script[src*="musickit"]');
+    if (existing) {
+      const check = setInterval(() => {
+        const mk = getMusicKit();
+        if (mk && typeof mk.configure === 'function') {
+          clearInterval(check);
+          scriptLoaded = true;
+          scriptLoading = false;
+          resolve();
+        }
+      }, 200);
+      setTimeout(() => { clearInterval(check); scriptLoading = false; reject(new Error('Timeout')); }, 25000);
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = 'https://js-cdn.music.apple.com/musickit/v3/musickit.js';
+    script.crossOrigin = 'anonymous';
+    script.async = true;
+
+    const onLoaded = () => {
+      document.removeEventListener('musickitloaded', onLoaded);
+      scriptLoaded = true;
+      scriptLoading = false;
+      resolve();
+    };
+    document.addEventListener('musickitloaded', onLoaded);
+
+    script.onload = () => {
+      setTimeout(() => {
+        const mk = getMusicKit();
+        if (mk && typeof mk.configure === 'function') {
+          document.removeEventListener('musickitloaded', onLoaded);
+          scriptLoaded = true;
+          scriptLoading = false;
+          resolve();
+        }
+      }, 500);
+    };
+
+    script.onerror = () => {
+      document.removeEventListener('musickitloaded', onLoaded);
+      scriptLoading = false;
+      reject(new Error('Failed to load MusicKit JS'));
+    };
+
+    document.head.appendChild(script);
+
+    setTimeout(() => {
+      if (!scriptLoaded) {
+        document.removeEventListener('musickitloaded', onLoaded);
+        scriptLoading = false;
+        reject(new Error('MusicKit load timeout'));
+      }
+    }, 25000);
   });
 }
 
@@ -105,90 +125,115 @@ async function fetchDeveloperToken(): Promise<string | null> {
   }
 }
 
-function openPlayerPopup(): boolean {
-  if (typeof window === 'undefined') return false;
-  if (playerWindow && !playerWindow.closed) return true;
-
-  const baseUrl = getApiUrl();
-  const playerUrl = new URL('/api/apple-music/player', baseUrl).toString();
-
-  playerWindow = window.open(
-    playerUrl,
-    'flowstate-player',
-    'width=420,height=350,resizable=yes,scrollbars=no,status=no,menubar=no,toolbar=no'
-  );
-
-  if (!playerWindow) {
-    console.error('[MusicKit] Popup was blocked by browser');
-    return false;
-  }
-
-  console.log('[MusicKit] Player popup opened');
-  return true;
+function startProgressTracking() {
+  stopProgressTracking();
+  progressInterval = setInterval(() => {
+    if (!musicInstance) return;
+    try {
+      const MK = getMusicKit();
+      if (!MK) return;
+      const isPlaying = musicInstance.playbackState === MK.PlaybackStates.playing;
+      const state = {
+        isPlaying,
+        currentTime: musicInstance.currentPlaybackTime || 0,
+        duration: musicInstance.currentPlaybackDuration || 0,
+        currentTrackIndex: musicInstance.queue ? musicInstance.queue.position : 0,
+      };
+      if (playbackCallback) playbackCallback(state);
+    } catch (e) {
+      console.warn('[MusicKit] Progress error:', e);
+    }
+  }, 500);
 }
 
-async function configureAfterOpen(): Promise<boolean> {
-  if (isConfigured) return true;
-  if (configuring) return false;
+function stopProgressTracking() {
+  if (progressInterval) {
+    clearInterval(progressInterval);
+    progressInterval = null;
+  }
+}
+
+async function configureMusicKit(): Promise<boolean> {
+  if (configured && musicInstance) return true;
+  if (configuring) {
+    return new Promise((resolve) => {
+      const check = setInterval(() => {
+        if (!configuring) {
+          clearInterval(check);
+          resolve(configured);
+        }
+      }, 200);
+      setTimeout(() => { clearInterval(check); resolve(false); }, 30000);
+    });
+  }
+
   configuring = true;
 
   try {
+    console.log('[MusicKit] Loading script...');
+    await loadMusicKitScript();
+    console.log('[MusicKit] Script loaded');
+
     const devToken = await fetchDeveloperToken();
     if (!devToken) {
-      console.log('[MusicKit] No developer token');
+      console.error('[MusicKit] No developer token available');
+      configuring = false;
+      return false;
+    }
+    console.log('[MusicKit] Got developer token');
+
+    const MK = getMusicKit();
+    if (!MK) {
+      console.error('[MusicKit] MusicKit not available after script load');
       configuring = false;
       return false;
     }
 
-    await new Promise(r => setTimeout(r, 2500));
-
-    if (!playerWindow || playerWindow.closed) {
-      configuring = false;
-      return false;
-    }
-
-    const userToken = await AsyncStorage.getItem(APPLE_TOKEN_KEY);
-
-    sendToPlayer('configure', {
+    await MK.configure({
       developerToken: devToken,
-      musicUserToken: userToken || undefined,
+      app: { name: 'FlowState', build: '1.0.0' },
     });
 
+    musicInstance = MK.getInstance();
+    console.log('[MusicKit] Configured successfully');
+
+    const userToken = await AsyncStorage.getItem(APPLE_TOKEN_KEY);
+    if (userToken) {
+      musicInstance.musicUserToken = userToken;
+      console.log('[MusicKit] User token set');
+    }
+
+    musicInstance.addEventListener('playbackStateDidChange', () => {
+      const isPlaying = musicInstance.playbackState === MK.PlaybackStates.playing;
+      if (playbackCallback) {
+        playbackCallback({
+          isPlaying,
+          currentTime: musicInstance.currentPlaybackTime || 0,
+          duration: musicInstance.currentPlaybackDuration || 0,
+          currentTrackIndex: musicInstance.queue ? musicInstance.queue.position : 0,
+        });
+      }
+      if (isPlaying) {
+        startProgressTracking();
+      } else {
+        stopProgressTracking();
+      }
+    });
+
+    musicInstance.addEventListener('nowPlayingItemDidChange', () => {
+      const idx = musicInstance.queue ? musicInstance.queue.position : 0;
+      if (trackChangeCallback) trackChangeCallback(idx);
+    });
+
+    configured = true;
+    configuring = false;
     return true;
   } catch (e: any) {
-    console.error('[MusicKit] Config error:', e?.message);
+    console.error('[MusicKit] Configuration failed:', e?.message || e);
     configuring = false;
     return false;
   }
 }
-
-async function doSetQueueAndPlay(songIds: string[], startIndex: number): Promise<boolean> {
-  console.log(`[MusicKit] Playing ${songIds.length} songs, start=${startIndex}`);
-
-  return new Promise((resolve) => {
-    const onResult = (event: MessageEvent) => {
-      const msg = event.data;
-      if (msg?.source !== 'musickit-player') return;
-      if (msg.type === 'playing') {
-        window.removeEventListener('message', onResult);
-        resolve(true);
-      } else if (msg.type === 'error' && msg.message?.includes('Play failed')) {
-        window.removeEventListener('message', onResult);
-        resolve(false);
-      }
-    };
-    window.addEventListener('message', onResult);
-
-    sendToPlayer('setQueueAndPlay', { songIds, startIndex });
-
-    setTimeout(() => {
-      window.removeEventListener('message', onResult);
-      resolve(false);
-    }, 20000);
-  });
-}
-
-setupMessageListener();
 
 export function onPlaybackStateChange(cb: PlaybackStateCallback) {
   playbackCallback = cb;
@@ -199,9 +244,12 @@ export function onTrackChange(cb: TrackChangeCallback) {
 }
 
 export function openPlayerSync(): boolean {
+  return false;
+}
+
+export async function initMusicKit(): Promise<boolean> {
   if (Platform.OS !== 'web') return false;
-  setupMessageListener();
-  return openPlayerPopup();
+  return configureMusicKit();
 }
 
 export async function setQueueAndPlay(
@@ -209,66 +257,88 @@ export async function setQueueAndPlay(
   startIndex: number = 0
 ): Promise<boolean> {
   if (Platform.OS !== 'web') return false;
+  if (songIds.length === 0) return false;
 
-  if (isConfigured && playerWindow && !playerWindow.closed) {
-    return doSetQueueAndPlay(songIds, startIndex);
+  console.log(`[MusicKit] setQueueAndPlay: ${songIds.length} songs, startIndex=${startIndex}`);
+
+  const ready = await configureMusicKit();
+  if (!ready || !musicInstance) {
+    console.error('[MusicKit] Not configured, cannot play');
+    return false;
   }
 
-  if (!playerWindow || playerWindow.closed) {
-    if (!openPlayerPopup()) return false;
-  }
-
-  return new Promise((resolve) => {
-    pendingPlay = { songIds, startIndex, resolve };
-    configureAfterOpen();
-
-    setTimeout(() => {
-      if (pendingPlay) {
-        pendingPlay = null;
-        resolve(false);
+  try {
+    const queueOpts: any = {};
+    if (songIds.length === 1) {
+      queueOpts.song = songIds[0];
+    } else {
+      queueOpts.songs = songIds;
+      if (typeof startIndex === 'number' && startIndex > 0) {
+        queueOpts.startWith = startIndex;
       }
-    }, 35000);
-  });
+    }
+
+    console.log('[MusicKit] Setting queue...');
+    await musicInstance.setQueue(queueOpts);
+    console.log('[MusicKit] Queue set, playing...');
+    await musicInstance.play();
+    startProgressTracking();
+    console.log('[MusicKit] Playback started');
+    return true;
+  } catch (e: any) {
+    console.error('[MusicKit] Queue/play error:', e?.message || e);
+    try {
+      const singleId = songIds[startIndex] || songIds[0];
+      console.log('[MusicKit] Trying single song:', singleId);
+      await musicInstance.setQueue({ song: singleId });
+      await musicInstance.play();
+      startProgressTracking();
+      return true;
+    } catch (e2: any) {
+      console.error('[MusicKit] Single song play failed:', e2?.message || e2);
+      return false;
+    }
+  }
 }
 
 export async function playMusic(): Promise<void> {
-  if (!isConfigured || !playerWindow || playerWindow.closed) return;
-  sendToPlayer('play');
+  if (!musicInstance) return;
+  try { await musicInstance.play(); } catch (e) { console.warn('[MusicKit] play error:', e); }
 }
 
 export async function pauseMusic(): Promise<void> {
-  if (!isConfigured || !playerWindow || playerWindow.closed) return;
-  sendToPlayer('pause');
+  if (!musicInstance) return;
+  try { await musicInstance.pause(); } catch (e) { console.warn('[MusicKit] pause error:', e); }
 }
 
 export async function skipToNext(): Promise<void> {
-  if (!isConfigured || !playerWindow || playerWindow.closed) return;
-  sendToPlayer('skipNext');
+  if (!musicInstance) return;
+  try { await musicInstance.skipToNextItem(); } catch (e) { console.warn('[MusicKit] skipNext error:', e); }
 }
 
 export async function skipToPrevious(): Promise<void> {
-  if (!isConfigured || !playerWindow || playerWindow.closed) return;
-  sendToPlayer('skipPrevious');
+  if (!musicInstance) return;
+  try { await musicInstance.skipToPreviousItem(); } catch (e) { console.warn('[MusicKit] skipPrev error:', e); }
 }
 
 export async function seekToTime(time: number): Promise<void> {
-  if (!isConfigured || !playerWindow || playerWindow.closed) return;
-  sendToPlayer('seekTo', { time });
+  if (!musicInstance) return;
+  try { await musicInstance.seekToTime(time); } catch (e) { console.warn('[MusicKit] seek error:', e); }
 }
 
 export async function stopMusic(): Promise<void> {
-  if (!isConfigured || !playerWindow || playerWindow.closed) return;
-  sendToPlayer('stop');
+  if (!musicInstance) return;
+  try { await musicInstance.stop(); stopProgressTracking(); } catch (e) { console.warn('[MusicKit] stop error:', e); }
 }
 
 export function isAvailable(): boolean {
-  return Platform.OS === 'web' && isConfigured && !!playerWindow && !playerWindow.closed;
+  return Platform.OS === 'web' && configured && !!musicInstance;
 }
 
 export function getPlaybackTime(): { currentTime: number; duration: number } {
-  return { currentTime: 0, duration: 0 };
-}
-
-export async function initMusicKit(): Promise<boolean> {
-  return false;
+  if (!musicInstance) return { currentTime: 0, duration: 0 };
+  return {
+    currentTime: musicInstance.currentPlaybackTime || 0,
+    duration: musicInstance.currentPlaybackDuration || 0,
+  };
 }
