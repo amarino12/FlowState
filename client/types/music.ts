@@ -5,6 +5,8 @@ export interface Song {
   album: string;
   duration: number;
   artworkUrl?: string;
+  source?: 'apple_music' | 'apple_music_catalog' | 'spotify' | 'local';
+  sourceId?: string;
 }
 
 export interface Playlist {
