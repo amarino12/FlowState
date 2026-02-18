@@ -158,6 +158,17 @@ The `smartShuffle` function in `data/mockData.ts`:
 - **Data Mapping**: PlaylistContext importAppleMusicPlaylists/importAppleMusicSongs methods also work for Spotify data (same Song/Playlist types)
 
 ## Recent Changes
+- **UI Redesign** - Major visual refresh across all screens for a warmer, more welcoming feel:
+  - HomeScreen: Time-based greeting, gradient purple hero shuffle card, 3 quick stat cards, accent bar section headers
+  - ProfileScreen: Gradient avatar backdrop, redesigned stat cards with icons, gradient artist rank badges
+  - NowPlayingBar: Gradient background, "Now Playing" label, styled play button with primary color circle
+  - ShuffleHistoryCard: Gradient icon container, song count pills, bordered cards
+  - PlaylistsScreen: Bordered search bar, playlist count header, Create Playlist shortcut button
+  - DiscoverScreen: Rich header with compass icon + refresh pill button, bordered discover cards, match reason pills
+  - Added Gradients config to theme.ts (primaryButton, hero, heroDark, heroLight, warm, accent)
+  - Added primaryLight, primarySubtle, success colors to theme
+  - StatCard extracted to separate component (client/components/StatCard.tsx)
+  - FadeInUp animations throughout for smoother staggered entry
 - Added real album artwork on Discover page via Spotify Client Credentials API (POST /api/artwork/lookup endpoint, artwork caching in DiscoverScreen)
 - Added dark/light mode toggle in Settings with ThemeContext and AsyncStorage persistence
 - Migrated all hardcoded Colors.dark references to dynamic theme object across all components/screens/navigators
