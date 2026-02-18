@@ -26,7 +26,7 @@ export default function NowPlayingBar({ bottomOffset = 0 }: NowPlayingBarProps) 
   const navigation = useNavigation<NavigationProp>();
   const { playerState, pause, resume, skipNext, skipPrevious } = usePlayer();
   const { theme, isDark } = useTheme();
-  const { currentSong, isPlaying } = playerState;
+  const { currentSong, isPlaying, musicKitStatus } = playerState;
 
   if (!currentSong) {
     return null;
@@ -89,7 +89,7 @@ export default function NowPlayingBar({ bottomOffset = 0 }: NowPlayingBarProps) 
           )}
           <View style={styles.textContainer}>
             <ThemedText type="caption" style={[styles.nowPlayingLabel, { color: theme.primary }]} numberOfLines={1}>
-              Now Playing
+              {musicKitStatus ? musicKitStatus : 'Now Playing'}
             </ThemedText>
             <ThemedText type="small" numberOfLines={1} style={styles.title}>
               {currentSong.title}

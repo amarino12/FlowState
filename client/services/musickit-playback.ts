@@ -12,15 +12,28 @@ type PlaybackStateCallback = (state: {
 }) => void;
 
 type TrackChangeCallback = (trackIndex: number) => void;
+type StatusCallback = (status: string) => void;
 
 let musicInstance: any = null;
 let configured = false;
 let configuring = false;
+let authorized = false;
 let scriptLoaded = false;
 let scriptLoading = false;
 let playbackCallback: PlaybackStateCallback | null = null;
 let trackChangeCallback: TrackChangeCallback | null = null;
+let statusCallback: StatusCallback | null = null;
 let progressInterval: ReturnType<typeof setInterval> | null = null;
+
+function log(msg: string, ...args: any[]) {
+  console.log(`[MusicKit] ${msg}`, ...args);
+  if (statusCallback) statusCallback(msg);
+}
+
+function logError(msg: string, ...args: any[]) {
+  console.error(`[MusicKit] ${msg}`, ...args);
+  if (statusCallback) statusCallback(`Error: ${msg}`);
+}
 
 function getMusicKit(): any {
   if (typeof window === 'undefined') return null;
@@ -140,9 +153,7 @@ function startProgressTracking() {
         currentTrackIndex: musicInstance.queue ? musicInstance.queue.position : 0,
       };
       if (playbackCallback) playbackCallback(state);
-    } catch (e) {
-      console.warn('[MusicKit] Progress error:', e);
-    }
+    } catch (e) {}
   }, 500);
 }
 
@@ -158,10 +169,7 @@ async function configureMusicKit(): Promise<boolean> {
   if (configuring) {
     return new Promise((resolve) => {
       const check = setInterval(() => {
-        if (!configuring) {
-          clearInterval(check);
-          resolve(configured);
-        }
+        if (!configuring) { clearInterval(check); resolve(configured); }
       }, 200);
       setTimeout(() => { clearInterval(check); resolve(false); }, 30000);
     });
@@ -170,21 +178,21 @@ async function configureMusicKit(): Promise<boolean> {
   configuring = true;
 
   try {
-    console.log('[MusicKit] Loading script...');
+    log('Loading MusicKit JS...');
     await loadMusicKitScript();
-    console.log('[MusicKit] Script loaded');
+    log('Script loaded');
 
     const devToken = await fetchDeveloperToken();
     if (!devToken) {
-      console.error('[MusicKit] No developer token available');
+      logError('No developer token');
       configuring = false;
       return false;
     }
-    console.log('[MusicKit] Got developer token');
+    log('Got developer token');
 
     const MK = getMusicKit();
     if (!MK) {
-      console.error('[MusicKit] MusicKit not available after script load');
+      logError('MusicKit not available after script load');
       configuring = false;
       return false;
     }
@@ -195,42 +203,88 @@ async function configureMusicKit(): Promise<boolean> {
     });
 
     musicInstance = MK.getInstance();
-    console.log('[MusicKit] Configured successfully');
-
-    const userToken = await AsyncStorage.getItem(APPLE_TOKEN_KEY);
-    if (userToken) {
-      musicInstance.musicUserToken = userToken;
-      console.log('[MusicKit] User token set');
-    }
+    log('MusicKit configured');
 
     musicInstance.addEventListener('playbackStateDidChange', () => {
-      const isPlaying = musicInstance.playbackState === MK.PlaybackStates.playing;
-      if (playbackCallback) {
-        playbackCallback({
-          isPlaying,
-          currentTime: musicInstance.currentPlaybackTime || 0,
-          duration: musicInstance.currentPlaybackDuration || 0,
-          currentTrackIndex: musicInstance.queue ? musicInstance.queue.position : 0,
-        });
-      }
-      if (isPlaying) {
-        startProgressTracking();
-      } else {
-        stopProgressTracking();
-      }
+      try {
+        const isPlaying = musicInstance.playbackState === MK.PlaybackStates.playing;
+        const pbState = musicInstance.playbackState;
+        const stateNames: Record<number, string> = {
+          0: 'none', 1: 'loading', 2: 'playing', 3: 'paused',
+          4: 'stopped', 5: 'ended', 6: 'seeking', 7: 'waiting',
+          8: 'stalled', 9: 'completed',
+        };
+        log(`Playback state: ${stateNames[pbState] || pbState}`);
+
+        if (playbackCallback) {
+          playbackCallback({
+            isPlaying,
+            currentTime: musicInstance.currentPlaybackTime || 0,
+            duration: musicInstance.currentPlaybackDuration || 0,
+            currentTrackIndex: musicInstance.queue ? musicInstance.queue.position : 0,
+          });
+        }
+        if (isPlaying) { startProgressTracking(); } else { stopProgressTracking(); }
+      } catch (e) {}
     });
 
     musicInstance.addEventListener('nowPlayingItemDidChange', () => {
-      const idx = musicInstance.queue ? musicInstance.queue.position : 0;
-      if (trackChangeCallback) trackChangeCallback(idx);
+      try {
+        const item = musicInstance.nowPlayingItem;
+        if (item) {
+          log(`Now playing: ${item.title || item.attributes?.name || 'unknown'}`);
+        }
+        const idx = musicInstance.queue ? musicInstance.queue.position : 0;
+        if (trackChangeCallback) trackChangeCallback(idx);
+      } catch (e) {}
     });
 
     configured = true;
     configuring = false;
     return true;
   } catch (e: any) {
-    console.error('[MusicKit] Configuration failed:', e?.message || e);
+    logError('Configuration failed: ' + (e?.message || e));
     configuring = false;
+    return false;
+  }
+}
+
+async function ensureAuthorized(): Promise<boolean> {
+  if (!musicInstance) return false;
+
+  if (musicInstance.isAuthorized) {
+    log('Already authorized');
+    authorized = true;
+    return true;
+  }
+
+  const savedToken = await AsyncStorage.getItem(APPLE_TOKEN_KEY);
+  if (savedToken) {
+    try {
+      musicInstance.musicUserToken = savedToken;
+      if (musicInstance.isAuthorized) {
+        log('Authorized with saved token');
+        authorized = true;
+        return true;
+      }
+    } catch (e) {
+      log('Saved token invalid, will re-authorize');
+    }
+  }
+
+  try {
+    log('Requesting Apple Music authorization...');
+    const userToken = await musicInstance.authorize();
+    if (userToken) {
+      await AsyncStorage.setItem(APPLE_TOKEN_KEY, userToken);
+      log('Authorization successful');
+      authorized = true;
+      return true;
+    }
+    logError('Authorization returned no token');
+    return false;
+  } catch (e: any) {
+    logError('Authorization failed: ' + (e?.message || e));
     return false;
   }
 }
@@ -241,6 +295,10 @@ export function onPlaybackStateChange(cb: PlaybackStateCallback) {
 
 export function onTrackChange(cb: TrackChangeCallback) {
   trackChangeCallback = cb;
+}
+
+export function onStatusChange(cb: StatusCallback) {
+  statusCallback = cb;
 }
 
 export function openPlayerSync(): boolean {
@@ -259,11 +317,17 @@ export async function setQueueAndPlay(
   if (Platform.OS !== 'web') return false;
   if (songIds.length === 0) return false;
 
-  console.log(`[MusicKit] setQueueAndPlay: ${songIds.length} songs, startIndex=${startIndex}`);
+  log(`Playing ${songIds.length} songs, start index ${startIndex}`);
 
   const ready = await configureMusicKit();
   if (!ready || !musicInstance) {
-    console.error('[MusicKit] Not configured, cannot play');
+    logError('Not configured, cannot play');
+    return false;
+  }
+
+  const auth = await ensureAuthorized();
+  if (!auth) {
+    logError('Not authorized, cannot play');
     return false;
   }
 
@@ -278,24 +342,25 @@ export async function setQueueAndPlay(
       }
     }
 
-    console.log('[MusicKit] Setting queue...');
+    log('Setting queue...');
     await musicInstance.setQueue(queueOpts);
-    console.log('[MusicKit] Queue set, playing...');
+    log('Queue set, starting playback...');
     await musicInstance.play();
     startProgressTracking();
-    console.log('[MusicKit] Playback started');
+    log('Playback started!');
     return true;
   } catch (e: any) {
-    console.error('[MusicKit] Queue/play error:', e?.message || e);
+    logError('Queue/play error: ' + (e?.message || e));
     try {
       const singleId = songIds[startIndex] || songIds[0];
-      console.log('[MusicKit] Trying single song:', singleId);
+      log('Retrying single song: ' + singleId);
       await musicInstance.setQueue({ song: singleId });
       await musicInstance.play();
       startProgressTracking();
+      log('Single song playback started');
       return true;
     } catch (e2: any) {
-      console.error('[MusicKit] Single song play failed:', e2?.message || e2);
+      logError('All playback attempts failed: ' + (e2?.message || e2));
       return false;
     }
   }
@@ -303,32 +368,32 @@ export async function setQueueAndPlay(
 
 export async function playMusic(): Promise<void> {
   if (!musicInstance) return;
-  try { await musicInstance.play(); } catch (e) { console.warn('[MusicKit] play error:', e); }
+  try { await musicInstance.play(); } catch (e: any) { logError('play: ' + e?.message); }
 }
 
 export async function pauseMusic(): Promise<void> {
   if (!musicInstance) return;
-  try { await musicInstance.pause(); } catch (e) { console.warn('[MusicKit] pause error:', e); }
+  try { await musicInstance.pause(); } catch (e: any) { logError('pause: ' + e?.message); }
 }
 
 export async function skipToNext(): Promise<void> {
   if (!musicInstance) return;
-  try { await musicInstance.skipToNextItem(); } catch (e) { console.warn('[MusicKit] skipNext error:', e); }
+  try { await musicInstance.skipToNextItem(); } catch (e: any) { logError('skipNext: ' + e?.message); }
 }
 
 export async function skipToPrevious(): Promise<void> {
   if (!musicInstance) return;
-  try { await musicInstance.skipToPreviousItem(); } catch (e) { console.warn('[MusicKit] skipPrev error:', e); }
+  try { await musicInstance.skipToPreviousItem(); } catch (e: any) { logError('skipPrev: ' + e?.message); }
 }
 
 export async function seekToTime(time: number): Promise<void> {
   if (!musicInstance) return;
-  try { await musicInstance.seekToTime(time); } catch (e) { console.warn('[MusicKit] seek error:', e); }
+  try { await musicInstance.seekToTime(time); } catch (e: any) { logError('seek: ' + e?.message); }
 }
 
 export async function stopMusic(): Promise<void> {
   if (!musicInstance) return;
-  try { await musicInstance.stop(); stopProgressTracking(); } catch (e) { console.warn('[MusicKit] stop error:', e); }
+  try { await musicInstance.stop(); stopProgressTracking(); } catch (e: any) { logError('stop: ' + e?.message); }
 }
 
 export function isAvailable(): boolean {

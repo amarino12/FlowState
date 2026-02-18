@@ -18,6 +18,7 @@ interface PlayerState {
   currentTime: number;
   duration: number;
   isMusicKitActive: boolean;
+  musicKitStatus: string | null;
 }
 
 interface PlayerContextType {
@@ -61,6 +62,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     currentTime: 0,
     duration: 0,
     isMusicKitActive: false,
+    musicKitStatus: null,
   });
 
   const stateRef = useRef(playerState);
@@ -68,6 +70,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
+
+    MusicKitPlayback.onStatusChange((status) => {
+      setPlayerState(prev => ({ ...prev, musicKitStatus: status }));
+      setTimeout(() => {
+        setPlayerState(prev => {
+          if (prev.musicKitStatus === status) {
+            return { ...prev, musicKitStatus: null };
+          }
+          return prev;
+        });
+      }, 5000);
+    });
 
     MusicKitPlayback.onPlaybackStateChange((state) => {
       setPlayerState(prev => {
