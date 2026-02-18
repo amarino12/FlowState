@@ -35,8 +35,9 @@ export default function NowPlayingScreen() {
     toggleLike,
     isLiked,
     play,
+    seekTo,
   } = usePlayer();
-  const { currentSong, isPlaying, queue, currentIndex, isShuffled, repeatMode } = playerState;
+  const { currentSong, isPlaying, queue, currentIndex, isShuffled, repeatMode, currentTime, duration } = playerState;
   const { theme } = useTheme();
   const [showQueue, setShowQueue] = useState(false);
 
@@ -195,15 +196,25 @@ export default function NowPlayingScreen() {
         </Animated.View>
 
         <View style={styles.progressContainer}>
-          <View style={[styles.progressBar, { backgroundColor: theme.backgroundTertiary }]}>
-            <View style={[styles.progressFill, { width: "35%", backgroundColor: theme.primary }]} />
-          </View>
+          <Pressable
+            style={[styles.progressBar, { backgroundColor: theme.backgroundTertiary }]}
+            onPress={(e) => {
+              const { locationX } = e.nativeEvent as any;
+              const barWidth = (e.nativeEvent as any).target?.offsetWidth;
+              if (barWidth && barWidth > 0 && duration > 0) {
+                const fraction = locationX / barWidth;
+                seekTo(fraction * duration);
+              }
+            }}
+          >
+            <View style={[styles.progressFill, { width: `${duration > 0 ? Math.min((currentTime / duration) * 100, 100) : 0}%`, backgroundColor: theme.primary }]} />
+          </Pressable>
           <View style={styles.timeRow}>
             <ThemedText type="caption" secondary>
-              1:24
+              {formatDuration(Math.floor(currentTime))}
             </ThemedText>
             <ThemedText type="caption" secondary>
-              {formatDuration(currentSong.duration)}
+              {formatDuration(duration > 0 ? Math.floor(duration) : currentSong.duration)}
             </ThemedText>
           </View>
         </View>

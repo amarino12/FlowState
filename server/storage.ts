@@ -148,6 +148,8 @@ export class DatabaseStorage implements IStorage {
         album: songs.album,
         duration: songs.duration,
         artworkUrl: songs.artworkUrl,
+        source: songs.source,
+        sourceId: songs.externalId,
       })
       .from(playlistSongs)
       .innerJoin(songs, eq(playlistSongs.songId, songs.id))

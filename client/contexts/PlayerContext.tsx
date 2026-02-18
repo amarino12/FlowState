@@ -1,6 +1,8 @@
-import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, useRef, ReactNode } from 'react';
+import { Platform } from 'react-native';
 import { Song } from '@/types/music';
 import { smartShuffle } from '@/data/mockData';
+import * as MusicKitPlayback from '@/services/musickit-playback';
 
 type RepeatMode = 'off' | 'all' | 'one';
 
@@ -13,6 +15,9 @@ interface PlayerState {
   isShuffled: boolean;
   repeatMode: RepeatMode;
   likedSongIds: Set<string>;
+  currentTime: number;
+  duration: number;
+  isMusicKitActive: boolean;
 }
 
 interface PlayerContextType {
@@ -27,9 +32,21 @@ interface PlayerContextType {
   cycleRepeat: () => void;
   toggleLike: (songId: string) => void;
   isLiked: (songId: string) => boolean;
+  seekTo: (time: number) => void;
 }
 
 const PlayerContext = createContext<PlayerContextType | undefined>(undefined);
+
+function hasAppleMusicSource(songs: Song[]): boolean {
+  return songs.some(s => s.source === 'apple_music' || s.source === 'apple_music_catalog');
+}
+
+function getAppleMusicId(song: Song): string | null {
+  if (song.source === 'apple_music' || song.source === 'apple_music_catalog') {
+    return song.sourceId || null;
+  }
+  return null;
+}
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const [playerState, setPlayerState] = useState<PlayerState>({
@@ -41,28 +58,96 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     isShuffled: false,
     repeatMode: 'off',
     likedSongIds: new Set<string>(),
+    currentTime: 0,
+    duration: 0,
+    isMusicKitActive: false,
   });
+
+  const stateRef = useRef(playerState);
+  stateRef.current = playerState;
+
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      MusicKitPlayback.initMusicKit().catch(() => {});
+    }
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+
+    MusicKitPlayback.onPlaybackStateChange((state) => {
+      setPlayerState(prev => {
+        if (!prev.isMusicKitActive) return prev;
+        return {
+          ...prev,
+          isPlaying: state.isPlaying,
+          currentTime: state.currentTime,
+          duration: state.duration > 0 ? state.duration : prev.duration,
+        };
+      });
+    });
+
+    MusicKitPlayback.onTrackChange((trackIndex) => {
+      setPlayerState(prev => {
+        if (!prev.isMusicKitActive) return prev;
+        if (trackIndex >= 0 && trackIndex < prev.queue.length && trackIndex !== prev.currentIndex) {
+          return {
+            ...prev,
+            currentIndex: trackIndex,
+            currentSong: prev.queue[trackIndex],
+            currentTime: 0,
+          };
+        }
+        return prev;
+      });
+    });
+  }, []);
 
   const play = useCallback((song: Song, queue?: Song[]) => {
     const newQueue = queue || [song];
     const index = newQueue.findIndex(s => s.id === song.id);
+    const startIndex = index >= 0 ? index : 0;
+
+    const usesMusicKit = Platform.OS === 'web' && hasAppleMusicSource(newQueue);
+
     setPlayerState(prev => ({
       ...prev,
       currentSong: song,
       isPlaying: true,
       queue: newQueue,
       originalQueue: newQueue,
-      currentIndex: index >= 0 ? index : 0,
+      currentIndex: startIndex,
       isShuffled: false,
+      currentTime: 0,
+      duration: song.duration,
+      isMusicKitActive: usesMusicKit,
     }));
+
+    if (usesMusicKit) {
+      const sourceIds = newQueue
+        .map(s => getAppleMusicId(s))
+        .filter((id): id is string => id !== null);
+
+      if (sourceIds.length > 0) {
+        const sourceStartIndex = newQueue.slice(0, startIndex + 1)
+          .filter(s => getAppleMusicId(s) !== null).length - 1;
+        MusicKitPlayback.setQueueAndPlay(sourceIds, Math.max(0, sourceStartIndex));
+      }
+    }
   }, []);
 
   const pause = useCallback(() => {
     setPlayerState(prev => ({ ...prev, isPlaying: false }));
+    if (stateRef.current.isMusicKitActive) {
+      MusicKitPlayback.pauseMusic();
+    }
   }, []);
 
   const resume = useCallback(() => {
     setPlayerState(prev => ({ ...prev, isPlaying: true }));
+    if (stateRef.current.isMusicKitActive) {
+      MusicKitPlayback.playMusic();
+    }
   }, []);
 
   const skipNext = useCallback(() => {
@@ -70,21 +155,35 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (prev.queue.length === 0) return prev;
 
       if (prev.repeatMode === 'one') {
-        return { ...prev, isPlaying: true };
+        if (prev.isMusicKitActive) {
+          MusicKitPlayback.seekToTime(0);
+          MusicKitPlayback.playMusic();
+        }
+        return { ...prev, isPlaying: true, currentTime: 0 };
       }
 
       const isLast = prev.currentIndex >= prev.queue.length - 1;
 
       if (isLast && prev.repeatMode === 'off') {
-        return { ...prev, isPlaying: false };
+        if (prev.isMusicKitActive) {
+          MusicKitPlayback.pauseMusic();
+        }
+        return { ...prev, isPlaying: false, currentTime: 0 };
       }
 
       const nextIndex = isLast ? 0 : prev.currentIndex + 1;
+
+      if (prev.isMusicKitActive) {
+        MusicKitPlayback.skipToNext();
+      }
+
       return {
         ...prev,
         currentSong: prev.queue[nextIndex],
         currentIndex: nextIndex,
         isPlaying: true,
+        currentTime: 0,
+        duration: prev.queue[nextIndex].duration,
       };
     });
   }, []);
@@ -92,17 +191,33 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const skipPrevious = useCallback(() => {
     setPlayerState(prev => {
       if (prev.queue.length === 0) return prev;
+
+      if (prev.isMusicKitActive && prev.currentTime > 3) {
+        MusicKitPlayback.seekToTime(0);
+        return { ...prev, currentTime: 0 };
+      }
+
       const prevIndex = prev.currentIndex === 0 ? prev.queue.length - 1 : prev.currentIndex - 1;
+
+      if (prev.isMusicKitActive) {
+        MusicKitPlayback.skipToPrevious();
+      }
+
       return {
         ...prev,
         currentSong: prev.queue[prevIndex],
         currentIndex: prevIndex,
         isPlaying: true,
+        currentTime: 0,
+        duration: prev.queue[prevIndex].duration,
       };
     });
   }, []);
 
   const clearPlayer = useCallback(() => {
+    if (stateRef.current.isMusicKitActive) {
+      MusicKitPlayback.stopMusic();
+    }
     setPlayerState(prev => ({
       ...prev,
       currentSong: null,
@@ -111,6 +226,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       originalQueue: [],
       currentIndex: 0,
       isShuffled: false,
+      currentTime: 0,
+      duration: 0,
+      isMusicKitActive: false,
     }));
   }, []);
 
@@ -121,6 +239,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (prev.isShuffled) {
         const currentSongId = prev.currentSong?.id;
         const newIndex = prev.originalQueue.findIndex(s => s.id === currentSongId);
+
+        if (prev.isMusicKitActive) {
+          const sourceIds = prev.originalQueue
+            .map(s => getAppleMusicId(s))
+            .filter((id): id is string => id !== null);
+          if (sourceIds.length > 0) {
+            const newSourceIndex = prev.originalQueue.slice(0, (newIndex >= 0 ? newIndex : 0) + 1)
+              .filter(s => getAppleMusicId(s) !== null).length - 1;
+            MusicKitPlayback.setQueueAndPlay(sourceIds, Math.max(0, newSourceIndex));
+          }
+        }
+
         return {
           ...prev,
           queue: prev.originalQueue,
@@ -132,6 +262,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         const otherSongs = prev.queue.filter(s => s.id !== currentSong?.id);
         const shuffled = smartShuffle(otherSongs);
         const newQueue = currentSong ? [currentSong, ...shuffled] : shuffled;
+
+        if (prev.isMusicKitActive) {
+          const sourceIds = newQueue
+            .map(s => getAppleMusicId(s))
+            .filter((id): id is string => id !== null);
+          if (sourceIds.length > 0) {
+            MusicKitPlayback.setQueueAndPlay(sourceIds, 0);
+          }
+        }
+
         return {
           ...prev,
           queue: newQueue,
@@ -167,6 +307,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     return playerState.likedSongIds.has(songId);
   }, [playerState.likedSongIds]);
 
+  const seekTo = useCallback((time: number) => {
+    setPlayerState(prev => ({ ...prev, currentTime: time }));
+    if (stateRef.current.isMusicKitActive) {
+      MusicKitPlayback.seekToTime(time);
+    }
+  }, []);
+
   return (
     <PlayerContext.Provider
       value={{
@@ -181,6 +328,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         cycleRepeat,
         toggleLike,
         isLiked,
+        seekTo,
       }}
     >
       {children}
