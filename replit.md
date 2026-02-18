@@ -157,6 +157,13 @@ The `smartShuffle` function in `data/mockData.ts`:
 - **Settings Screen**: Shows Spotify connection status alongside Apple Music
 - **Data Mapping**: PlaylistContext importAppleMusicPlaylists/importAppleMusicSongs methods also work for Spotify data (same Song/Playlist types)
 
+## Settings Screen
+- All confirmation/notification dialogs use custom modals (not Alert.alert) for web compatibility
+- Modal system: showModal(title, message, buttons) with styled overlay matching app theme
+- Apple Music: MusicKit JS v3 authorization on web, loading state with "Connecting..." feedback
+- Spotify: OAuth popup flow on web, in-app browser on native
+- Both services have "Sync Library" buttons that import playlists and songs into the app
+
 ## Recent Changes
 - **UI Redesign** - Major visual refresh across all screens for a warmer, more welcoming feel:
   - HomeScreen: Time-based greeting, gradient purple hero shuffle card, 3 quick stat cards, accent bar section headers
@@ -169,6 +176,8 @@ The `smartShuffle` function in `data/mockData.ts`:
   - Added primaryLight, primarySubtle, success colors to theme
   - StatCard extracted to separate component (client/components/StatCard.tsx)
   - FadeInUp animations throughout for smoother staggered entry
+- Apple Music now fully functional: MusicKit JS v3 auth on web, sync endpoint (POST /api/apple-music/sync), syncLibrary in AppleMusicContext, "Sync Apple Music Library" button in Settings
+- Replaced all Alert.alert calls in SettingsScreen with custom modals for web compatibility
 - Added real album artwork on Discover page via Spotify Client Credentials API (POST /api/artwork/lookup endpoint, artwork caching in DiscoverScreen)
 - Added dark/light mode toggle in Settings with ThemeContext and AsyncStorage persistence
 - Migrated all hardcoded Colors.dark references to dynamic theme object across all components/screens/navigators
