@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo } from "react";
-import { StyleSheet, View, FlatList, RefreshControl, Pressable } from "react-native";
+import { StyleSheet, View, FlatList, RefreshControl, Pressable, Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
@@ -37,10 +37,11 @@ export default function HomeScreen() {
   const { theme } = useTheme();
   const navigation = useNavigation<NavigationProp>();
   const { play } = usePlayer();
-  const { playlists, shuffleHistory, favoriteShuffles, addShuffleHistory, toggleShuffleFavorite } = usePlaylists();
+  const { playlists, shuffleHistory, favoriteShuffles, addShuffleHistory, toggleShuffleFavorite, clearShuffleHistory } = usePlaylists();
   
   const [refreshing, setRefreshing] = useState(false);
   const [isShuffling, setIsShuffling] = useState(false);
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
 
   const greeting = useMemo(() => getGreeting(), []);
 
@@ -195,7 +196,14 @@ export default function HomeScreen() {
         <Animated.View entering={FadeInUp.duration(400).delay(500)}>
           <View style={styles.sectionHeaderRow}>
             <View style={[styles.accentBar, { backgroundColor: theme.primary }]} />
-            <ThemedText type="headline">{"Recent Shuffles"}</ThemedText>
+            <ThemedText type="headline" style={{ flex: 1 }}>{"Recent Shuffles"}</ThemedText>
+            <Pressable
+              onPress={() => setShowClearConfirm(true)}
+              hitSlop={8}
+              testID="button-clear-history"
+            >
+              <Feather name="trash-2" size={18} color="#EF4444" />
+            </Pressable>
           </View>
         </Animated.View>
       ) : null}
@@ -249,6 +257,49 @@ export default function HomeScreen() {
           />
         }
       />
+
+      <Modal
+        visible={showClearConfirm}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowClearConfirm(false)}
+      >
+        <Pressable
+          style={styles.modalOverlay}
+          onPress={() => setShowClearConfirm(false)}
+        >
+          <Pressable
+            style={[styles.modalContent, { backgroundColor: theme.cardBackground }]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <ThemedText type="title" style={styles.modalTitle}>
+              {"Clear Shuffle History?"}
+            </ThemedText>
+            <ThemedText type="body" secondary style={styles.modalMessage}>
+              {"This will remove all your recent shuffle entries. This cannot be undone."}
+            </ThemedText>
+            <View style={styles.modalButtons}>
+              <Pressable
+                style={[styles.modalButton, { backgroundColor: theme.backgroundSecondary }]}
+                onPress={() => setShowClearConfirm(false)}
+                testID="button-cancel-clear"
+              >
+                <ThemedText type="body" style={{ fontWeight: "600" }}>{"Cancel"}</ThemedText>
+              </Pressable>
+              <Pressable
+                style={[styles.modalButton, { backgroundColor: "#EF4444" }]}
+                onPress={async () => {
+                  await clearShuffleHistory();
+                  setShowClearConfirm(false);
+                }}
+                testID="button-confirm-clear"
+              >
+                <ThemedText type="body" style={{ fontWeight: "600", color: "#FFFFFF" }}>{"Clear"}</ThemedText>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -374,5 +425,34 @@ const styles = StyleSheet.create({
   emptyFavoritesText: {
     textAlign: "center",
     paddingVertical: Spacing.lg,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: Spacing.xl,
+  },
+  modalContent: {
+    width: "100%",
+    maxWidth: 340,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.xl,
+  },
+  modalTitle: {
+    marginBottom: Spacing.sm,
+  },
+  modalMessage: {
+    marginBottom: Spacing.xl,
+  },
+  modalButtons: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+  },
+  modalButton: {
+    flex: 1,
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.md,
+    alignItems: "center",
   },
 });
