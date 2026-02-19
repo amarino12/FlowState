@@ -13,8 +13,7 @@ import { SongItem } from "@/components/SongItem";
 import { useTheme } from "@/hooks/useTheme";
 import { usePlayer } from "@/contexts/PlayerContext";
 import { usePlaylists } from "@/contexts/PlaylistContext";
-import { LinearGradient } from "expo-linear-gradient";
-import { Spacing, BorderRadius, Gradients } from "@/constants/theme";
+import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { smartShuffle } from "@/data/mockData";
 import { Song } from "@/types/music";
@@ -129,60 +128,16 @@ export default function PlaylistDetailScreen() {
         </ThemedText>
       </View>
       {songs.length > 0 ? (
-        <View style={styles.shuffleTracker}>
-          <LinearGradient
-            colors={['rgba(147, 51, 234, 0.15)', 'rgba(168, 85, 247, 0.05)']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.shuffleTrackerGradient}
-          >
-            <View style={styles.shuffleTrackerHeader}>
-              <View style={styles.shuffleTrackerIconCircle}>
-                <Feather name="repeat" size={16} color="#FFFFFF" />
-              </View>
-              <ThemedText type="small" style={styles.shuffleTrackerLabel}>
-                Shuffle Tracker
-              </ThemedText>
-            </View>
-
-            <View style={styles.shuffleTrackerCenter}>
-              <ThemedText type="h1" style={styles.shuffleCountBig}>
-                {shuffleCount}
-              </ThemedText>
-              <ThemedText type="caption" secondary>
-                {totalPossibleShuffles !== Infinity
-                  ? `of ${formatLargeNumber(totalPossibleShuffles)} possible`
-                  : 'shuffles played'}
-              </ThemedText>
-            </View>
-
-            {totalPossibleShuffles !== Infinity ? (
-              <View style={styles.progressSection}>
-                <View style={styles.progressBarTrack}>
-                  <LinearGradient
-                    colors={Gradients.primaryButton}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={[
-                      styles.progressBarFill,
-                      { width: `${Math.max(Math.min((shuffleCount / totalPossibleShuffles) * 100, 100), shuffleCount > 0 ? 3 : 0)}%` }
-                    ]}
-                  />
-                </View>
-                <ThemedText type="caption" style={styles.progressPercentText}>
-                  {((shuffleCount / totalPossibleShuffles) * 100).toFixed(1)}%
-                </ThemedText>
-              </View>
-            ) : (
-              <View style={styles.infiniteRow}>
-                <View style={styles.infiniteBadge}>
-                  <ThemedText type="caption" style={styles.infiniteBadgeText}>
-                    {'\u221E'} Unlimited combos
-                  </ThemedText>
-                </View>
-              </View>
-            )}
-          </LinearGradient>
+        <View style={styles.shuffleTrackerLine}>
+          <Feather name="repeat" size={14} color={theme.primary} />
+          <ThemedText type="body" style={{ color: theme.primary, fontWeight: "700" }}>
+            {shuffleCount}
+          </ThemedText>
+          <ThemedText type="caption" secondary>
+            {totalPossibleShuffles !== Infinity
+              ? `of ${formatLargeNumber(totalPossibleShuffles)} shuffles`
+              : 'shuffles played'}
+          </ThemedText>
         </View>
       ) : null}
       <Button onPress={handleShuffle} style={styles.shuffleButton} disabled={songs.length === 0}>
@@ -343,79 +298,12 @@ const styles = StyleSheet.create({
   emptyText: {
     marginBottom: Spacing.xs,
   },
-  shuffleTracker: {
-    width: "100%",
-    borderRadius: BorderRadius.xl,
-    marginBottom: Spacing.lg,
-    overflow: "hidden",
-    borderWidth: 1,
-    borderColor: 'rgba(168, 85, 247, 0.25)',
-  },
-  shuffleTrackerGradient: {
-    padding: Spacing.lg,
-  },
-  shuffleTrackerHeader: {
+  shuffleTrackerLine: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.sm,
-    marginBottom: Spacing.md,
-  },
-  shuffleTrackerIconCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#A855F7",
     justifyContent: "center",
-    alignItems: "center",
-  },
-  shuffleTrackerLabel: {
-    textTransform: "uppercase",
-    letterSpacing: 1,
-    fontSize: 11,
-    fontWeight: "600",
-    color: "#A855F7",
-  },
-  shuffleTrackerCenter: {
-    alignItems: "center",
-    marginBottom: Spacing.lg,
-  },
-  shuffleCountBig: {
-    color: "#A855F7",
-    fontWeight: "800",
-    fontSize: 40,
-    lineHeight: 48,
-  },
-  progressSection: {
     gap: Spacing.xs,
-  },
-  progressBarTrack: {
-    height: 8,
-    backgroundColor: 'rgba(168, 85, 247, 0.15)',
-    borderRadius: 4,
-    overflow: "hidden",
-  },
-  progressBarFill: {
-    height: "100%",
-    borderRadius: 4,
-  },
-  progressPercentText: {
-    textAlign: "right",
-    color: "#A855F7",
-    fontWeight: "600",
-    fontSize: 12,
-  },
-  infiniteRow: {
-    alignItems: "center",
-  },
-  infiniteBadge: {
-    backgroundColor: 'rgba(168, 85, 247, 0.15)',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
-    borderRadius: BorderRadius.full,
-  },
-  infiniteBadgeText: {
-    color: "#A855F7",
-    fontWeight: "600",
+    marginBottom: Spacing.lg,
   },
   modalOverlay: {
     flex: 1,
