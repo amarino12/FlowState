@@ -133,7 +133,7 @@ export default function PlaylistDetailScreen() {
           <ThemedText type="body" style={{ color: theme.primary, fontWeight: "700" }}>
             {shuffleCount}
           </ThemedText>
-          <ThemedText type="caption" secondary>
+          <ThemedText type="caption" style={{ color: theme.primary }}>
             {totalPossibleShuffles !== Infinity
               ? `of ${formatLargeNumber(totalPossibleShuffles)} shuffles`
               : `shuffles played \u00B7 \u221E unlimited combos`}
