@@ -21,6 +21,7 @@ interface PlaylistContextType {
   addShuffleHistory: (playlistId: string, playlistName: string, songCount: number) => Promise<void>;
   toggleShuffleFavorite: (id: string) => Promise<void>;
   getShuffleCount: (playlistId: string) => number;
+  clearShuffleHistory: () => Promise<void>;
   importAppleMusicPlaylists: (playlists: Playlist[]) => void;
   importAppleMusicSongs: (songs: Song[]) => void;
   refreshPlaylists: () => Promise<void>;
@@ -289,6 +290,19 @@ export function PlaylistProvider({ children }: { children: ReactNode }) {
     return shuffleCounts[playlistId] || 0;
   }, [shuffleCounts]);
 
+  const clearShuffleHistory = useCallback(async () => {
+    if (!isGuest) {
+      try {
+        await authFetch('/api/shuffle-history', { method: 'DELETE' });
+      } catch (error) {
+        console.error('Failed to clear shuffle history:', error);
+      }
+    }
+    setShuffleHistory([]);
+    setFavoriteShuffles([]);
+    setShuffleCounts({});
+  }, [isGuest]);
+
   const importAppleMusicPlaylists = useCallback((imported: Playlist[]) => {
     setPlaylists(prev => {
       const existingIds = new Set(prev.map(p => p.id));
@@ -322,6 +336,7 @@ export function PlaylistProvider({ children }: { children: ReactNode }) {
         addShuffleHistory,
         toggleShuffleFavorite,
         getShuffleCount,
+        clearShuffleHistory,
         importAppleMusicPlaylists,
         importAppleMusicSongs,
         refreshPlaylists,

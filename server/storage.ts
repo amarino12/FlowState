@@ -25,6 +25,7 @@ export interface IStorage {
   addShuffleHistory(userId: string, playlistId: string | null, playlistName: string, songCount: number): Promise<any>;
   toggleShuffleFavorite(id: string, userId: string): Promise<any>;
   getFavoriteShuffles(userId: string): Promise<any[]>;
+  clearShuffleHistory(userId: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -241,6 +242,10 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(shuffleHistory.userId, userId), eq(shuffleHistory.isFavorite, 1)))
       .orderBy(shuffleHistory.timestamp);
     return rows.reverse();
+  }
+
+  async clearShuffleHistory(userId: string) {
+    await db.delete(shuffleHistory).where(eq(shuffleHistory.userId, userId));
   }
 }
 

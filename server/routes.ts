@@ -357,6 +357,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.delete("/api/shuffle-history", async (req, res) => {
+    try {
+      const userId = authenticateToken(req, res);
+      if (!userId) return;
+      await storage.clearShuffleHistory(userId);
+      res.json({ message: "Shuffle history cleared" });
+    } catch (error) {
+      console.error("Clear shuffle history error:", error);
+      res.status(500).json({ message: "Failed to clear shuffle history" });
+    }
+  });
+
   app.get("/api/shuffle-favorites", async (req, res) => {
     try {
       const userId = authenticateToken(req, res);
