@@ -1,7 +1,5 @@
 import type { Express } from "express";
 import { createServer, type Server } from "node:http";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { hash, compare } from "bcrypt";
 import jwt from "jsonwebtoken";
 import { storage } from "./storage";
@@ -389,28 +387,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.status(503).send("Apple Music is not configured.");
     }
 
-    try {
-      const templatePath = join(__dirname, "templates", "apple-music-auth.html");
-      let html = readFileSync(templatePath, "utf-8");
-      html = html.replace("{{DEVELOPER_TOKEN}}", token);
-      res.setHeader("Content-Type", "text/html");
-      res.send(html);
-    } catch (error: any) {
-      console.error("Failed to serve Apple Music auth page:", error);
-      res.status(500).send("Failed to load auth page");
-    }
+    const html = getAppleMusicAuthPageHtml(token);
+    res.setHeader("Content-Type", "text/html");
+    res.send(html);
   });
 
   app.get("/api/apple-music/player", (req, res) => {
-    try {
-      const playerPath = join(__dirname, "templates", "musickit-player.html");
-      const html = readFileSync(playerPath, "utf-8");
-      res.setHeader("Content-Type", "text/html");
-      res.send(html);
-    } catch (error: any) {
-      console.error("Failed to serve MusicKit player page:", error);
-      res.status(500).send("Failed to load player page");
-    }
+    const html = getMusicKitPlayerHtml();
+    res.setHeader("Content-Type", "text/html");
+    res.send(html);
   });
 
   app.get("/api/apple-music/status", (req, res) => {
@@ -902,4 +887,334 @@ else{window.location.href='/?spotify_code=${code}';}
   const httpServer = createServer(app);
 
   return httpServer;
+}
+
+function getAppleMusicAuthPageHtml(developerToken: string): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FlowState - Connect Apple Music</title>
+  <script src="https://js-cdn.music.apple.com/musickit/v3/musickit.js" crossorigin></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #0A0A0A; color: #FFFFFF;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      display: flex; align-items: center; justify-content: center;
+      min-height: 100vh; padding: 20px;
+    }
+    .container { text-align: center; max-width: 400px; width: 100%; }
+    .logo {
+      width: 80px; height: 80px;
+      background: linear-gradient(135deg, #9333EA, #A855F7, #C084FC);
+      border-radius: 20px; margin: 0 auto 24px;
+      display: flex; align-items: center; justify-content: center; font-size: 36px;
+    }
+    h1 { font-size: 24px; font-weight: 700; margin-bottom: 8px; }
+    .subtitle { color: #9CA3AF; font-size: 15px; margin-bottom: 32px; line-height: 1.5; }
+    .status { color: #A855F7; font-size: 14px; margin-bottom: 24px; min-height: 20px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 14px 32px; border-radius: 12px; border: none;
+      font-size: 16px; font-weight: 600; cursor: pointer; transition: all 0.2s; width: 100%;
+    }
+    .btn-primary { background: linear-gradient(135deg, #9333EA, #A855F7); color: white; }
+    .btn-primary:hover { opacity: 0.9; transform: scale(1.02); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .spinner {
+      width: 20px; height: 20px;
+      border: 2px solid rgba(255,255,255,0.3); border-top-color: white;
+      border-radius: 50%; animation: spin 0.8s linear infinite; display: none;
+    }
+    .loading .spinner { display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .success-icon {
+      width: 64px; height: 64px; background: #22C55E; border-radius: 50%;
+      margin: 0 auto 16px; display: flex; align-items: center; justify-content: center; font-size: 32px;
+    }
+    .error-box {
+      background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3);
+      border-radius: 12px; padding: 16px; margin-top: 16px;
+      color: #FCA5A5; font-size: 14px; line-height: 1.5; display: none;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="connect-view">
+      <div class="logo">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 18V5l12-2v13"/>
+          <circle cx="6" cy="18" r="3"/>
+          <circle cx="18" cy="16" r="3"/>
+        </svg>
+      </div>
+      <h1>Connect Apple Music</h1>
+      <p class="subtitle">Sign in with your Apple ID to import your playlists and songs into FlowState.</p>
+      <p class="status" id="status-text">Initializing...</p>
+      <button class="btn btn-primary" id="auth-btn" disabled onclick="handleAuth()">
+        <span class="spinner" id="spinner"></span>
+        <span id="btn-text">Connect Apple Music</span>
+      </button>
+      <div class="error-box" id="error-box"></div>
+    </div>
+    <div id="success-view" class="hidden">
+      <div class="success-icon">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+      </div>
+      <h1>Connected!</h1>
+      <p class="subtitle">Your Apple Music account has been linked to FlowState. You can close this window now.</p>
+    </div>
+  </div>
+  <script>
+    const DEVELOPER_TOKEN = '${developerToken}';
+    let musicInstance = null;
+    async function init() {
+      const statusEl = document.getElementById('status-text');
+      const authBtn = document.getElementById('auth-btn');
+      const errorBox = document.getElementById('error-box');
+      try {
+        statusEl.textContent = 'Loading Apple Music...';
+        await waitForMusicKit();
+        statusEl.textContent = 'Configuring...';
+        await MusicKit.configure({ developerToken: DEVELOPER_TOKEN, app: { name: 'FlowState', build: '1.0.0' } });
+        musicInstance = MusicKit.getInstance();
+        statusEl.textContent = 'Ready to connect';
+        authBtn.disabled = false;
+      } catch (err) {
+        statusEl.textContent = 'Setup failed';
+        errorBox.textContent = err.message || 'Failed to initialize MusicKit.';
+        errorBox.style.display = 'block';
+      }
+    }
+    function waitForMusicKit() {
+      return new Promise((resolve, reject) => {
+        if (typeof MusicKit !== 'undefined' && typeof MusicKit.configure === 'function') { resolve(); return; }
+        const onLoaded = () => { document.removeEventListener('musickitloaded', onLoaded); clearTimeout(timeout); resolve(); };
+        document.addEventListener('musickitloaded', onLoaded);
+        const timeout = setTimeout(() => {
+          document.removeEventListener('musickitloaded', onLoaded);
+          if (typeof MusicKit !== 'undefined' && typeof MusicKit.configure === 'function') { resolve(); }
+          else { reject(new Error('MusicKit JS failed to load.')); }
+        }, 20000);
+      });
+    }
+    async function handleAuth() {
+      const statusEl = document.getElementById('status-text');
+      const authBtn = document.getElementById('auth-btn');
+      const spinner = document.getElementById('spinner');
+      const btnText = document.getElementById('btn-text');
+      const errorBox = document.getElementById('error-box');
+      authBtn.disabled = true;
+      authBtn.classList.add('loading');
+      spinner.style.display = 'inline-block';
+      btnText.textContent = 'Authorizing...';
+      statusEl.textContent = 'Waiting for Apple sign-in...';
+      errorBox.style.display = 'none';
+      try {
+        const userToken = await musicInstance.authorize();
+        if (window.opener) {
+          window.opener.postMessage({ type: 'apple-music-callback', userToken: userToken }, '*');
+        }
+        document.getElementById('connect-view').classList.add('hidden');
+        document.getElementById('success-view').classList.remove('hidden');
+        setTimeout(() => window.close(), 2000);
+      } catch (err) {
+        statusEl.textContent = 'Authorization failed';
+        btnText.textContent = 'Try Again';
+        spinner.style.display = 'none';
+        authBtn.classList.remove('loading');
+        authBtn.disabled = false;
+        errorBox.textContent = err.message || 'Authorization was cancelled or failed.';
+        errorBox.style.display = 'block';
+      }
+    }
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', init); }
+    else { init(); }
+  </script>
+</body>
+</html>`;
+}
+
+function getMusicKitPlayerHtml(): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FlowState Player</title>
+  <script src="https://js-cdn.music.apple.com/musickit/v3/musickit.js" crossorigin></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #0A0A0A; color: #FFFFFF;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      display: flex; align-items: center; justify-content: center;
+      min-height: 100vh; padding: 20px;
+    }
+    .container { text-align: center; max-width: 400px; width: 100%; }
+    .logo {
+      width: 60px; height: 60px;
+      background: linear-gradient(135deg, #9333EA, #A855F7);
+      border-radius: 16px; margin: 0 auto 16px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    h1 { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+    .status { color: #A855F7; font-size: 14px; min-height: 20px; margin-bottom: 8px; }
+    .info { color: #6B7280; font-size: 12px; }
+    .now-playing { margin-top: 24px; padding: 16px; background: #1A1A1A; border-radius: 12px; display: none; }
+    .now-playing.active { display: block; }
+    .song-title { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+    .song-artist { font-size: 14px; color: #9CA3AF; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="logo">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 18V5l12-2v13"/>
+        <circle cx="6" cy="18" r="3"/>
+        <circle cx="18" cy="16" r="3"/>
+      </svg>
+    </div>
+    <h1>FlowState Player</h1>
+    <p class="status" id="status">Initializing...</p>
+    <p class="info">Keep this window open for music playback</p>
+    <div class="now-playing" id="now-playing">
+      <p class="song-title" id="song-title"></p>
+      <p class="song-artist" id="song-artist"></p>
+    </div>
+  </div>
+  <script>
+    var music = null;
+    var progressInterval = null;
+    var opener = window.opener;
+    function send(type, data) {
+      if (!opener) return;
+      try { opener.postMessage(Object.assign({ source: 'musickit-player', type: type }, data || {}), '*'); } catch(e) {}
+    }
+    function startProgress() {
+      stopProgress();
+      progressInterval = setInterval(function() {
+        if (!music) return;
+        try {
+          var isPlaying = music.playbackState === MusicKit.PlaybackStates.playing;
+          send('playbackState', {
+            isPlaying: isPlaying,
+            currentTime: music.currentPlaybackTime || 0,
+            duration: music.currentPlaybackDuration || 0,
+            currentTrackIndex: music.queue ? music.queue.position : 0
+          });
+        } catch(e) {}
+      }, 500);
+    }
+    function stopProgress() { if (progressInterval) { clearInterval(progressInterval); progressInterval = null; } }
+    function updateNowPlaying() {
+      if (!music || !music.nowPlayingItem) return;
+      var item = music.nowPlayingItem;
+      document.getElementById('song-title').textContent = item.title || 'Unknown';
+      document.getElementById('song-artist').textContent = item.artistName || item.attributes?.artistName || '';
+      document.getElementById('now-playing').classList.add('active');
+    }
+    function waitForMusicKit() {
+      return new Promise(function(resolve, reject) {
+        if (typeof MusicKit !== 'undefined' && typeof MusicKit.configure === 'function') { resolve(); return; }
+        var onLoaded = function() { document.removeEventListener('musickitloaded', onLoaded); clearTimeout(timeout); resolve(); };
+        document.addEventListener('musickitloaded', onLoaded);
+        var timeout = setTimeout(function() {
+          document.removeEventListener('musickitloaded', onLoaded);
+          if (typeof MusicKit !== 'undefined' && typeof MusicKit.configure === 'function') { resolve(); }
+          else { reject(new Error('MusicKit JS failed to load')); }
+        }, 20000);
+      });
+    }
+    async function doConfigure(devToken, userToken) {
+      var statusEl = document.getElementById('status');
+      try {
+        statusEl.textContent = 'Loading MusicKit...';
+        await waitForMusicKit();
+        statusEl.textContent = 'Configuring...';
+        await MusicKit.configure({ developerToken: devToken, app: { name: 'FlowState', build: '1.0.0' } });
+        music = MusicKit.getInstance();
+        if (userToken) { music.musicUserToken = userToken; }
+        music.addEventListener('playbackStateDidChange', function() {
+          var isPlaying = music.playbackState === MusicKit.PlaybackStates.playing;
+          send('playbackState', {
+            isPlaying: isPlaying, currentTime: music.currentPlaybackTime || 0,
+            duration: music.currentPlaybackDuration || 0,
+            currentTrackIndex: music.queue ? music.queue.position : 0
+          });
+          if (isPlaying) { startProgress(); } else { stopProgress(); }
+          updateNowPlaying();
+        });
+        music.addEventListener('nowPlayingItemDidChange', function() {
+          var idx = music.queue ? music.queue.position : 0;
+          send('trackChange', { currentTrackIndex: idx });
+          updateNowPlaying();
+        });
+        music.addEventListener('queueItemsDidChange', function() {
+          send('log', { message: 'Queue changed, items: ' + (music.queue ? music.queue.length : 0) });
+        });
+        statusEl.textContent = 'Ready - Waiting for songs';
+        send('configured', { success: true });
+      } catch(e) {
+        statusEl.textContent = 'Setup failed: ' + e.message;
+        send('configured', { success: false, error: e.message });
+      }
+    }
+    window.addEventListener('message', async function(event) {
+      var msg = event.data;
+      if (!msg || msg.source !== 'musickit-host') return;
+      var statusEl = document.getElementById('status');
+      try {
+        switch(msg.action) {
+          case 'configure': await doConfigure(msg.developerToken, msg.musicUserToken); break;
+          case 'setUserToken': if (music) { music.musicUserToken = msg.musicUserToken; send('userTokenSet', { success: true }); } break;
+          case 'setQueueAndPlay':
+            if (!music) { send('error', { message: 'Not configured' }); break; }
+            statusEl.textContent = 'Loading songs...';
+            try {
+              var queueOpts = {};
+              if (msg.songIds.length === 1) { queueOpts.song = msg.songIds[0]; }
+              else { queueOpts.songs = msg.songIds; if (typeof msg.startIndex === 'number') { queueOpts.startWith = msg.startIndex; } }
+              await music.setQueue(queueOpts);
+              await music.play();
+              startProgress();
+              statusEl.textContent = 'Playing';
+              send('playing', { success: true });
+            } catch(e) {
+              send('log', { message: 'Queue error: ' + e.message });
+              try {
+                var singleId = msg.songIds[msg.startIndex || 0] || msg.songIds[0];
+                await music.setQueue({ song: singleId });
+                await music.play();
+                startProgress();
+                statusEl.textContent = 'Playing';
+                send('playing', { success: true });
+              } catch(e2) {
+                statusEl.textContent = 'Playback failed';
+                send('error', { message: 'Play failed: ' + e2.message });
+              }
+            }
+            break;
+          case 'play': if (music) { await music.play(); statusEl.textContent = 'Playing'; } break;
+          case 'pause': if (music) { await music.pause(); statusEl.textContent = 'Paused'; } break;
+          case 'stop': if (music) { await music.stop(); stopProgress(); statusEl.textContent = 'Stopped'; } break;
+          case 'skipNext': if (music) { await music.skipToNextItem(); } break;
+          case 'skipPrevious': if (music) { await music.skipToPreviousItem(); } break;
+          case 'seekTo': if (music) { await music.seekToTime(msg.time); } break;
+          case 'ping': send('pong', {}); break;
+        }
+      } catch(e) { send('error', { message: e.message || String(e) }); }
+    });
+    send('ready', {});
+    document.getElementById('status').textContent = 'Waiting for configuration...';
+  </script>
+</body>
+</html>`;
 }

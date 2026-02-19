@@ -1,11 +1,11 @@
 {
-  "id": "3fccde5f-fe5e-4bf8-a13a-45c94ac5dacb",
-  "createdAt": "2026-02-18T22:01:29.204Z",
+  "id": "8c8e6a80-fafa-4973-ad29-cd87946786b3",
+  "createdAt": "2026-02-19T00:59:27.759Z",
   "runtimeVersion": "exposdk:54.0.0",
   "launchAsset": {
-    "key": "bundle-1771452089204-18247",
+    "key": "bundle-1771462767759-1377",
     "contentType": "application/javascript",
-    "url": "https://4a9f6496-318e-42be-937c-1c842e1198ad-00-3byj7j7lyasft.worf.replit.dev/1771452089204-18247/_expo/static/js/android/bundle.js"
+    "url": "https://4a9f6496-318e-42be-937c-1c842e1198ad-00-3byj7j7lyasft.worf.replit.dev/1771462767759-1377/_expo/static/js/android/bundle.js"
   },
   "assets": [],
   "metadata": {},
@@ -96,6 +96,6 @@
       },
       "mainModuleName": "client/index"
     },
-    "scopeKey": "@anonymous/flowstate-9d26b299-7929-4234-9494-2ed7cfe107ba"
+    "scopeKey": "@anonymous/flowstate-5ebf7b7b-06e8-4941-aba6-ad247c67dfbb"
   }
 }
