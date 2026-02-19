@@ -136,7 +136,7 @@ export default function PlaylistDetailScreen() {
           <ThemedText type="caption" secondary>
             {totalPossibleShuffles !== Infinity
               ? `of ${formatLargeNumber(totalPossibleShuffles)} shuffles`
-              : 'shuffles played'}
+              : `shuffles played \u00B7 \u221E unlimited combos`}
           </ThemedText>
         </View>
       ) : null}
