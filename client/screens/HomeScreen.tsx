@@ -76,10 +76,20 @@ export default function HomeScreen() {
   };
 
   const handleHistoryPress = (item: ShuffleHistory) => {
-    if (item.playlistId === "all") {
-      handleShuffleAll();
-    } else {
-      navigation.navigate("PlaylistDetail", { playlistId: item.playlistId });
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+    const songsToShuffle = item.playlistId === "all"
+      ? playlists.flatMap(p => p.songs)
+      : playlists.find(p => p.id === item.playlistId)?.songs || [];
+
+    if (songsToShuffle.length > 0) {
+      const shuffled = smartShuffle(songsToShuffle);
+      addShuffleHistory(item.playlistId, item.playlistName, shuffled.length);
+      play(shuffled[0], shuffled);
+      navigation.navigate("ShuffleResult", {
+        playlistId: item.playlistId,
+        playlistName: item.playlistName,
+      });
     }
   };
 

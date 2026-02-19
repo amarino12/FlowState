@@ -198,13 +198,16 @@ export class DatabaseStorage implements IStorage {
     );
   }
 
-  async getShuffleHistory(userId: string, limit = 10) {
-    const rows = await db
+  async getShuffleHistory(userId: string, limit?: number) {
+    let query = db
       .select()
       .from(shuffleHistory)
       .where(eq(shuffleHistory.userId, userId))
-      .orderBy(shuffleHistory.timestamp)
-      .limit(limit);
+      .orderBy(shuffleHistory.timestamp);
+    if (limit) {
+      query = query.limit(limit) as typeof query;
+    }
+    const rows = await query;
     return rows.reverse();
   }
 
